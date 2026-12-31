@@ -32,13 +32,15 @@ test('a block that is shut in does not move', () => {
   assert.equal(Game.tapped(p, Game.fresh(p), 0), -1)
   assert.equal(Game.stroked(p, Game.fresh(p), 0, 1, 0), -1)
 })
-test('a stroke goes the way of the finger and as far', () => {
+test('a swipe sends a block as far as it goes, however short the swipe is, and Wick stops at the bed', () => {
   const s = Game.fresh(open)
   assert.equal(Game.stroked(open, s, 1, 0, -1), 2)
-  assert.equal(Game.stroked(open, s, 1, 1, 0), 7)
-  assert.equal(Game.stroked(open, s, 1, -0.6, 0), 9, 'nothing straight to the left, but around the corner')
-  assert.equal(Game.stroked(open, s, 0, 0, 1), 4)
-  assert.equal(Game.stroked(open, s, 0, 0, -1), -1)
+  assert.equal(Game.stroked(open, s, 1, 0.2, 0.1), 7)
+  assert.equal(Game.stroked(open, s, 1, -0.6, 0), -1, 'Wick is in the way')
+  assert.equal(Game.stroked(open, Game.slide(s, 1, 10), 1, -0.2, 0), 8, 'two cells'); assert.equal(Game.stroked(open, Game.slide(s, 1, 10), 1, -3, 0), 8)
+  assert.equal(Game.stroked(open, s, 0, 0, 1), 4); assert.equal(Game.stroked(open, s, 0, 0, -1), -1)
+  const wide = Engine.parse(1, 1, '6x3 2 1 B0S17')
+  assert.equal(Game.stroked(wide, Game.fresh(wide), 0, 0.3, 0), 2, 'not past the bed')
 })
 test('an opening calls the only block that can come, or the one in hand', () => {
   const s = Game.fresh(open)

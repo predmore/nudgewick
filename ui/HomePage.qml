@@ -157,7 +157,7 @@ Item {
                     objectName: "house-" + lot.modelData.id
                     floors: lot.index + 1; tier: lot.modelData.id; crooked: lot.index === 4; floorH: page.floorH; dark: plate.down
                     width: page.house * [1, 0.92, 0.84, 0.76, 0.68][lot.index]; x: (lot.width - width) / 2; y: page.road - height + 4 * page.u
-                    lit: Math.min(2 * floors, Math.ceil(lot.sum.solved * 2 * floors / 20))     // full after twenty solved
+                    lit: Math.min(2 * floors, Math.ceil(lot.sum.solved / 3))     // one more for every third puzzle
                 }
                 MouseArea { id: near; objectName: "hit"; x: home.x; y: home.y; width: home.width; height: home.height; onClicked: page.pick(lot.modelData.id) }
                 Btn {

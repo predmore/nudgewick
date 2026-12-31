@@ -34,7 +34,7 @@ these puzzles take eighty moves.
 ## How to play
 
 - **Tap a block** and it slides into the opening beside it. Tap it again and it goes on to the next place it can reach, and at last back.
-- Or **swipe** it in the direction it should go, or tap an opening with a dot.
+- Or **swipe** it, and it slides that way as far as it goes. Or tap an opening with a dot.
 - **Bring Wick to the pink bed.** Its corners show through when somebody lies on it. Black stones never move.
 - **Fewer moves, more stars.** Three stars are for a perfect way home without a hint.
 

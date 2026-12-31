@@ -47,15 +47,18 @@ function tapped(puzzle, state, index) {
     var round = [start.at[index]].concat(reach(puzzle, start, index))
     return round.length < 2 ? -1 : round[(round.indexOf(state.at[index]) + 1) % round.length]
 }
-// A stroke over a block, in cells to the right and down: the place nearest to where the stroke ends, in its direction.
+// A swipe over a block, in cells to the right and down: as far as it goes in the swipe's main direction. How long the swipe
+// is does not matter, as nothing on the panel follows the finger. Only Wick stops on the way, at the bed.
 function stroked(puzzle, state, index, right, down) {
-    var columns = puzzle.columns, at = state.at[index], best = -1, least = Infinity
-    reach(puzzle, state, index).forEach(function (to) {
-        var x = to % columns - at % columns, y = Math.floor(to / columns) - Math.floor(at / columns)
-        var off = (x - right) * (x - right) + (y - down) * (y - down)
-        if (x * right + y * down > 0 && off < least) { least = off; best = to }
-    })
-    return best
+    var way = Math.abs(right) > Math.abs(down) ? (right > 0 ? 0 : 1) : down > 0 ? 2 : 3       // as in Engine.board
+    var b = grid(puzzle), kind = puzzle.pieces[index].kind, at = state.at[index], best = -1
+    var others = Engine.occupied(b, pieces(puzzle, state), puzzle.stones) & ~b.cover[kind * 32 + at]
+    for (var to = at; ;) {
+        to = b.step[(kind * 32 + to) * 4 + way]
+        if (to < 0 || b.cover[kind * 32 + to] & others) return best
+        best = to
+        if (kind === Engine.BIG && to === puzzle.home) return best
+    }
 }
 // A tap on an opening: { index, to } for the block that was slid last, or else the only one that can get there. null when
 // none can, and { index: -1 } when there are several.
