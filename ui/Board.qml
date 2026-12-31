@@ -18,7 +18,7 @@ Item {
     property bool roof: false
     property int tier: 1                // the color of the roof
     property bool cheer: false          // a perfect win: the neighbors wake up and smile
-    readonly property real inset: board.cell * 0.07                    // of the rug and its corners alike
+    readonly property real inset: board.cell * 0.07                    // of the bed and its posts alike
     readonly property real roofH: roof ? Math.round(cell * 0.85) : 0
     readonly property real eaves: roof ? Math.round(cell * 0.22) : 0
     property int cross: -1              // the block that could not move, until the next touch
@@ -40,6 +40,18 @@ Item {
         visible: board.roof; source: board.roof ? "icons/roof-" + board.tier + "-" + (board.columns > 4 ? 5 : 4) + ".png" : ""
         x: -board.eaves; y: -board.roofH + board.cell * 0.08 + board.rim * 0.3; width: board.width + 2 * board.eaves; height: board.roofH
         sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
+        Rectangle {     // the attic window: dark while Wick is out, lit once Wick is home
+            readonly property real d: board.cell * 0.36
+            width: d; height: d; radius: d / 2; x: (parent.width - d) / 2; y: parent.height * 0.58 - d / 2; color: "white"
+            Rectangle {
+                anchors { fill: parent; margins: Math.max(2, board.cell * 0.02) } radius: width / 2; color: "black"
+                Rectangle {
+                    visible: board.solved; anchors { fill: parent; margins: board.cell * 0.035 } radius: width / 2; color: Look.YELLOW
+                    Rectangle { width: Math.max(2, board.cell * 0.03); height: parent.height; anchors.horizontalCenter: parent.horizontalCenter; color: "black" }
+                    Rectangle { height: Math.max(2, board.cell * 0.03); width: parent.width; anchors.verticalCenter: parent.verticalCenter; color: "black" }
+                }
+            }
+        }
     }
     Rectangle {         // a white rim, so the walls stand out against the night
         readonly property real out: Math.max(2, Math.round(board.rim * 0.35))
@@ -51,12 +63,27 @@ Item {
         id: floor
         x: board.rim; y: board.rim; width: board.columns * board.cell; height: board.rows * board.cell
 
-        // Wick's home: a rug on the floor.
-        Rectangle {
+        // Wick's home: a pink bed, a white pillow at its head, the blanket with its white seam turned down.
+        Item {
+            id: bed
             visible: !!board.puzzle
+            readonly property real line: Math.max(2, board.cell * 0.025)
             x: board.puzzle ? board.xOf(board.puzzle.home) + board.inset : 0; y: board.puzzle ? board.yOf(board.puzzle.home) + board.inset : 0
-            width: 2 * board.cell - 2 * board.inset; height: width; radius: board.cell * 0.12; color: Look.ROSE; border { color: "black"; width: Math.max(1, board.cell * 0.02) }
-            Rectangle { anchors { fill: parent; margins: board.cell * 0.09 } radius: board.cell * 0.08; color: "transparent"; border { color: "white"; width: board.cell * 0.045 } }
+            width: 2 * board.cell - 2 * board.inset; height: width
+            Rectangle {
+                anchors.fill: parent; radius: board.cell * 0.14; color: "black"
+                Rectangle { anchors { fill: parent; margins: bed.line } radius: parent.radius - bed.line; color: Look.ROSE }
+            }
+            Rectangle {         // the pillow
+                x: board.cell * 0.2; y: board.cell * 0.13; width: parent.width - 2 * x; height: board.cell * 0.36; radius: board.cell * 0.12; color: "black"
+                Rectangle { anchors { fill: parent; margins: bed.line } radius: parent.radius - bed.line; color: "white" }
+            }
+            Item {              // the blanket's hem: black, white, black
+                y: board.cell * 0.62; x: bed.line; width: parent.width - 2 * x; height: board.cell * 0.18
+                Rectangle { width: parent.width; height: bed.line; color: "black" }
+                Rectangle { y: bed.line; width: parent.width; height: parent.height - 2 * bed.line; color: "white" }
+                Rectangle { y: parent.height - bed.line; width: parent.width; height: bed.line; color: "black" }
+            }
         }
         // Stones never move, and have no face.
         Repeater {
@@ -80,7 +107,7 @@ Item {
                 objectName: "block-" + index; z: big ? 2 : 0
                 kind: modelData.kind; cell: board.cell; x: board.xOf(at); y: board.yOf(at)
                 marked: !!board.hint && board.hint.index === index
-                awake: big ? !board.solved : index === board.hand
+                awake: big ? !board.solved : board.hint ? index === board.hint.index : index === board.hand      // a hint wakes the block it means
                 cross: index === board.cross
                 tucked: big && board.solved
                 glad: !big && board.cheer
@@ -102,28 +129,16 @@ Item {
                         Rectangle { anchors.centerIn: parent; width: parent.width * 0.7; height: width; radius: width / 2; color: "white" } } }
             }
         }
-        // The corners of the rug lie over the neighbors, so home can be found while they stand on it. Wick stands over them.
-        Item {
-            id: corners
-            visible: !!board.puzzle && !board.solved; z: 1
-            // At the rug's own corners, inside Wick's outline, so no arm stands out beside Wick.
-            x: (board.puzzle ? board.xOf(board.puzzle.home) : 0) + board.inset; y: (board.puzzle ? board.yOf(board.puzzle.home) : 0) + board.inset; width: 2 * board.cell - 2 * board.inset; height: width
-            readonly property real arm: board.cell * 0.42
-            readonly property real thick: Math.max(4, board.cell * 0.13)
-            readonly property real edge: Math.max(1, board.cell * 0.026)
-            Repeater {
-                model: 16       // for each corner two black arms, then two pink ones a little smaller
-                Rectangle {
-                    required property int index
-                    readonly property int corner: index % 4
-                    readonly property int part: Math.floor(index / 4)
-                    readonly property real inset: part > 1 ? corners.edge : 0
-                    readonly property real length: corners.arm - 2 * inset
-                    readonly property real breadth: corners.thick - 2 * inset
-                    color: part > 1 ? Look.ROSE : "black"; radius: breadth * 0.3
-                    width: part % 2 ? breadth : length; height: part % 2 ? length : breadth
-                    x: corner % 2 ? parent.width - width - inset : inset; y: corner > 1 ? parent.height - height - inset : inset
-                }
+        // The bed's four posts stand above the neighbors, so home can be found while they lie on it; Wick lies over them.
+        Repeater {
+            model: board.puzzle && !board.solved ? 4 : 0
+            Rectangle {
+                required property int index
+                readonly property real d: board.cell * 0.22
+                z: 1; width: d; height: d; radius: d / 2; color: "black"
+                x: bed.x + (index % 2 ? bed.width - d : 0); y: bed.y + (index > 1 ? bed.height - d : 0)
+                Rectangle { anchors { fill: parent; margins: bed.line } radius: width / 2; color: Look.ROSE
+                    Rectangle { width: parent.width * 0.34; height: width; radius: width / 2; x: parent.width * 0.18; y: x; color: "white" } }
             }
         }
     }
@@ -132,9 +147,12 @@ Item {
         property point from
         function cellAt(p) { return Math.max(0, Math.min(board.columns - 1, Math.floor(p.x / board.cell))) + board.columns * Math.max(0, Math.min(board.rows - 1, Math.floor(p.y / board.cell))) }
         onPressed: m => from = Qt.point(m.x, m.y)
+        // A touch that moves more than a little, an eighth of a cell, is a swipe in its main direction; a trembling tap
+        // stays a tap. A swipe that leads nowhere is answered by the blocked face, never by a tap.
         onReleased: m => {
             const at = cellAt(from), index = Game.blockOn(board.puzzle, board.game, at), right = (m.x - from.x) / board.cell, down = (m.y - from.y) / board.cell
-            if (index >= 0) { if (Math.max(Math.abs(right), Math.abs(down)) > 0.35) board.swiped(index, right, down); else board.tapped(index) }
+            const moved = Math.hypot(m.x - from.x, m.y - from.y) > Math.max(14, board.cell * 0.13)
+            if (index >= 0) { if (!moved) board.tapped(index); else if (Math.abs(right) > Math.abs(down)) board.swiped(index, right, 0); else board.swiped(index, 0, down) }
             else if (board.puzzle.stones & 1 << at) board.stone(); else board.opening(at)
         }
     }

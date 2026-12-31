@@ -35,13 +35,14 @@ Item {
     readonly property real plank: Math.min(84 * u, height * 0.09)           // the name sign of a house in the street, on a short post
     readonly property real post: 26 * u
     readonly property real low: height - Math.max(ui.margin * 0.6, ui.corner ? ui.corner + 4 - plank / 2 : 0)      // Master's sign clear of AppLoad's handle
-    readonly property real road: low - plank - post - 24 * u                // where the street houses stand
+    readonly property real road: low - plank - post - 38 * u                // where the street houses stand
     readonly property real house: column / 5 * (wide ? 0.9 : 0.8)           // the widest of them
     readonly property real floorH: Math.min(house * (wide ? 0.78 : 0.62), (road - (wide ? beam + 60 * u : beam + 300 * u) - house * 0.38) / 5)
     readonly property real crest: wide ? road + 6 * u : road - (house * 0.68 * 0.56 + 5 * floorH) - 40 * u       // the top of the hill
     readonly property real streetX: wide ? 2 * ui.margin + column : ui.margin
 
     Night {
+        z: -10; ground: page.wide ? page.road : page.crest
         u: page.u; width: page.width; height: page.height; moon: Math.min(170 * page.u, page.wide ? page.ui.header * 1.1 : Math.min(page.ui.header * 0.92, helper.x - who.x - who.width - 60 * page.u))
         moonX: page.wide ? page.streetX + (page.column - moon) / 2 : helper.x - moon - 30 * page.u; moonY: page.wide ? page.beam + 40 * page.u : 6 * page.u
         clear: [Qt.rect(0, 0, who.x + who.width + 20 * page.u, page.ui.header), Qt.rect(0, page.ui.header, page.width, page.beam - page.ui.header + 30 * page.u),
@@ -53,7 +54,12 @@ Item {
     readonly property real hillR: Math.max(width, height) * 1.1
     readonly property real hillX: card.x + card.houseX + picture.width / 2          // the middle of the hill
     function hillAt(x) { return wide ? crest : crest + hillR - Math.sqrt(Math.max(0, hillR * hillR - (x - hillX) * (x - hillX))) }
-    Rectangle { visible: !page.wide; x: page.hillX - page.hillR; y: page.crest; width: 2 * page.hillR; height: width; radius: page.hillR; color: Look.GREEN }
+    Rectangle { z: -3; visible: !page.wide; x: page.hillX - page.hillR; y: page.crest; width: 2 * page.hillR; height: width; radius: page.hillR; color: Look.GREEN }
+    Image {             // the way from Wick's house down to the street
+        z: -1; visible: !page.wide && !page.tight; source: "icons/path.png"
+        height: page.road - page.crest + 24 * page.u; width: height * 0.689; x: page.hillX - width * 0.58; y: page.crest - 20 * page.u
+        sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
+    }
     Item {
         id: card
         visible: !page.tight
@@ -128,9 +134,10 @@ Item {
     }
 
     // ---- the street: a road on the meadow, five houses on it, their names on signs in front
-    Meadow { u: page.u; width: page.width; height: page.height; edge: page.road + 6 * page.u; keep: [[0, page.width]] }      // the road is its edge: no grass
-    Rectangle {         // the road: white rim, black edge, sand
-        x: page.wide ? page.streetX - page.ui.margin * 0.5 : 0; width: page.width - x; y: page.road - 6 * page.u; height: 30 * page.u; color: "black"
+    // Behind the houses: the meadow, and the road along it from edge to edge.
+    Meadow { z: -2; u: page.u; width: page.width; height: page.height; edge: page.road + 6 * page.u; keep: [[0, page.width]] }      // the road is its edge: no grass
+    Rectangle {         // the road: black edges, sand
+        z: -2; x: 0; width: page.width; y: page.road - 6 * page.u; height: 30 * page.u; color: "black"
         Rectangle { y: Math.max(2, Math.round(4 * page.u)); width: parent.width; height: parent.height - 2 * y; color: Look.SAND }
     }
     Item {
@@ -156,7 +163,7 @@ Item {
                 Btn {
                     id: plate
                     objectName: "tier-" + lot.modelData.id; u: page.u; reach: 0; held: near.pressed
-                    x: 12 * page.u; width: lot.width - 24 * page.u; y: page.road + 24 * page.u; height: page.plank; post: page.post
+                    x: 12 * page.u; width: lot.width - 24 * page.u; y: page.road + 38 * page.u; height: page.plank; post: page.post
                     display: true; size: 40; text: lot.modelData.name
                     onClicked: page.pick(lot.modelData.id)
                 }

@@ -14,6 +14,7 @@ Item {
     property real titleEnd: width - ui.margin       // where the title must stop
     property var clear: []
     property bool festive: false
+    property real ground: height                    // where the meadow begins
     readonly property real titleRight: heading.x + heading.contentWidth
     property real moonSize: Math.min(150 * u, ui.header * 1.05, titleEnd - titleRight - 50 * u)      // where the title leaves room
     property real moonX: titleEnd - moonSize - 24 * u
@@ -24,8 +25,8 @@ Item {
     signal back
 
     Night {
-        u: page.u; width: page.width; height: page.height; festive: page.festive; moon: page.moonSize; moonX: page.moonX; moonY: page.moonY
-        clear: [Qt.rect(0, 0, heading.x + heading.contentWidth + 20 * page.u, page.ui.header)].concat(page.clear)
+        u: page.u; width: page.width; height: page.height; festive: page.festive; ground: page.ground; moon: page.moonSize; moonX: page.moonX; moonY: page.moonY
+        clear: [Qt.rect(0, 0, page.width, page.ui.header + 4 * page.u)].concat(page.clear)        // none among the signs above
     }
     Btn {
         id: backButton

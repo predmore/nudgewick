@@ -42,38 +42,50 @@ Page {
             objectName: "level-" + level; visible: level <= People.HIGHEST
             x: page.ui.margin + index % page.columns * (page.tile + page.gap); y: page.ui.header + 30 * page.u + Math.floor(index / page.columns) * (page.tall + page.gap); width: page.tile; height: page.tall
             Rectangle { x: -page.gap / 2 - 1; width: parent.width + page.gap + 2; height: 16 * page.u; y: parent.height - 4 * page.u; color: Look.GREEN }      // the grass they stand on
+            // The house: its number painted in the gable; on its front the stars it has earned, two windows, lit where it is
+            // solved, and the door between them, open where it is begun. At the next one Wick waits in front of the door.
             Image {
                 source: "icons/gable-" + Look.tier(page.tier).slice(1) + ".png"; width: tile.wall * 1.2; height: tile.wall * 0.62; x: (tile.width - width) / 2
                 sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
+                Label {
+                    u: page.u; size: tile.wall * 0.2 / page.u; display: true; text: Look.thousands(tile.level); color: area.pressed ? "white" : "black"; horizontalAlignment: Text.AlignHCenter
+                    width: parent.width * 0.46; x: (parent.width - width) / 2; y: parent.height * 0.46; height: parent.height * 0.42
+                }
             }
-            Stars { visible: tile.best !== null; n: tile.best ? tile.best[1] : 0; size: tile.wall * 0.2; spacing: size * 0.02; anchors.horizontalCenter: parent.horizontalCenter; y: tile.wall * 0.38 - size / 2 }
             Item {
                 id: front
                 x: (tile.width - tile.wall) / 2; y: tile.wall * 0.56; width: tile.wall; height: tile.height - y
                 readonly property real high: height - 2 * tile.line - 6 * page.u
                 Rectangle { anchors.fill: parent; radius: 18 * page.u; color: "black" }
                 Rectangle { x: tile.line; y: x; width: parent.width - 2 * x; height: front.high; radius: 18 * page.u - x; color: area.pressed ? "black" : "white" }
-                Label { u: page.u; size: 64; display: true; text: Look.thousands(tile.level); color: area.pressed ? "white" : "black"; horizontalAlignment: Text.AlignHCenter; x: 10 * page.u; width: parent.width - 2 * x; y: tile.line; height: front.high * 0.55 }
+                Stars { visible: tile.best !== null; n: tile.best ? tile.best[1] : 0; size: Math.min(tile.wall * 0.2, front.high * 0.34); spacing: size * 0.04; anchors.horizontalCenter: parent.horizontalCenter; y: tile.line + front.high * 0.06 }
                 Repeater {
                     model: 2
-                    Rectangle {     // windows: the light is on where it is solved
+                    Rectangle {     // a window, with its cross
                         required property int index
-                        width: tile.wall * 0.17; height: width; radius: width * 0.2; color: "black"
-                        x: index ? tile.wall * 0.88 - width : tile.wall * 0.12; y: tile.line + front.high * 0.78 - height / 2
-                        Rectangle { visible: tile.best !== null; anchors { fill: parent; margins: tile.line * 0.8 } radius: parent.radius * 0.5; color: Look.YELLOW }
+                        width: Math.min(tile.wall * 0.2, front.high * 0.36); height: width; radius: width * 0.16; color: "black"
+                        x: index ? tile.wall * 0.88 - width : tile.wall * 0.12; y: tile.line + front.high * 0.94 - height
+                        Rectangle {
+                            anchors { fill: parent; margins: tile.line * 0.8 } radius: parent.radius * 0.5; color: tile.best ? Look.YELLOW : "black"
+                            Rectangle { visible: tile.best !== null; width: tile.line * 0.8; height: parent.height; anchors.horizontalCenter: parent.horizontalCenter; color: "black" }
+                            Rectangle { visible: tile.best !== null; height: tile.line * 0.8; width: parent.width; anchors.verticalCenter: parent.verticalCenter; color: "black" }
+                        }
                     }
                 }
-                Item {              // the door: open where it is begun
-                    clip: true; width: tile.wall * 0.22; height: front.high * 0.42; x: (tile.wall - width) / 2; y: tile.line + front.high - height
+                Item {              // the door, with its knob; open where it is begun
+                    clip: true; width: tile.wall * 0.24; height: front.high * 0.6; x: (tile.wall - width) / 2; y: tile.line + front.high - height
                     Rectangle { width: parent.width; height: parent.height + radius; radius: width * 0.3; color: "black"
-                        Rectangle { visible: !tile.begun; x: tile.line; y: x; width: parent.width - 2 * x; height: parent.height; radius: parent.radius - x; color: Look.SAND } }
+                        Rectangle { visible: !tile.begun; x: tile.line; y: x; width: parent.width - 2 * x; height: parent.height; radius: parent.radius - x; color: Look.SAND
+                            Rectangle { width: Math.max(3, tile.line * 1.4); height: width; radius: width / 2; color: "black"; x: parent.width * 0.68; y: (parent.height - parent.radius) * 0.5 } } }
                 }
-                Rectangle {         // Wick, waiting at the door of the next one
-                    visible: tile.next; color: "black"; radius: width * 0.2
-                    width: Math.min(tile.wall * 0.34, front.high * 0.42); height: width; x: (tile.wall - width) / 2; y: tile.line + front.high - height + tile.line
-                    Rectangle { x: tile.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x - tile.line; radius: parent.radius - x; color: Look.RED }
-                    Eyes { size: parent.width * 0.26; gap: size * 0.4; open: true; lookY: 0.4; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.22 }
-                }
+            }
+            Rectangle {             // Wick, waiting in front of the door of the next one
+                visible: tile.next; color: "black"; radius: width * 0.2
+                width: tile.wall * 0.42; height: width; x: (tile.width - width) / 2; y: tile.height - height + tile.line
+                Rectangle { x: tile.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x - tile.line; radius: parent.radius - x; color: Look.RED }
+                Eyes { size: parent.width * 0.24; gap: size * 0.45; open: true; lookY: 0.4; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.24 }
+                Item { clip: true; width: parent.width * 0.3; height: width * 0.36; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.56
+                    Rectangle { y: parent.height - height; width: parent.width; height: width; radius: width / 2; color: "transparent"; border { color: "black"; width: Math.max(1.5, tile.line) } } }
             }
             MouseArea { id: area; objectName: "hit"; anchors { fill: parent; margins: -page.gap / 2 } onClicked: page.play(page.tier, tile.level) }
         }
@@ -85,9 +97,10 @@ Page {
     readonly property real post: edge - footY - 84 * u + 30 * u
     readonly property real end: width - Math.max(ui.margin, ui.corner ? ui.corner + 10 * u : 0)
     readonly property bool tight: end - ui.margin < 760 * u
+    ground: edge
     Meadow { u: page.u; width: page.width; height: page.height; edge: page.edge }
-    Btn { objectName: "jump"; u: page.u; text: "Go to"; display: true; width: (page.tight ? 170 : 210) * page.u; height: 84 * page.u; post: page.post; x: page.ui.margin; y: page.footY; onClicked: page.jump() }
-    Btn { objectName: "earlier"; u: page.u; icon: "back"; point: -1; width: later.width; height: 84 * page.u; post: page.post; x: later.x - width - 30 * page.u; y: page.footY; visible: page.at > 0; onClicked: page.turn(page.at - 1) }
-    Btn { id: later; objectName: "later"; u: page.u; icon: "next"; point: 1; width: (page.tight ? 130 : 150) * page.u; height: 84 * page.u; post: page.post; x: page.end - width; y: page.footY; onClicked: page.turn(page.at + 1) }
+    Btn { objectName: "jump"; u: page.u; text: "Find"; display: true; width: (page.tight ? 170 : 210) * page.u; height: 84 * page.u; post: page.post; x: page.ui.margin; y: page.footY; onClicked: page.jump() }
+    Btn { objectName: "earlier"; u: page.u; point: -1; width: later.width; height: 84 * page.u; post: page.post; x: later.x - width - 30 * page.u; y: page.footY; visible: page.at > 0; onClicked: page.turn(page.at - 1) }
+    Btn { id: later; objectName: "later"; u: page.u; point: 1; width: (page.tight ? 130 : 150) * page.u; height: 84 * page.u; post: page.post; x: page.end - width; y: page.footY; onClicked: page.turn(page.at + 1) }
     clear: [].concat(Array.from({ length: rows }, (_, r) => Qt.rect(0, ui.header + 30 * u + r * (tall + gap), width, tall)))
 }

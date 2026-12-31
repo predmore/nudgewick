@@ -134,8 +134,12 @@ class UiTest(unittest.TestCase):
         a.press(f"block-{moved}"); there = list(a.game()["at"])
         a.press("undo"); self.assertEqual(list(a.game()["at"]), start)
         a.press(f"block-{moved}"); self.assertEqual(list(a.game()["at"]), there)
-        a.press("restart"); self.assertTrue(self.page("asking")); a.press("cancel"); self.assertEqual(list(a.game()["at"]), there)
-        a.press("restart"); a.press("confirm"); self.assertEqual(list(a.game()["at"]), start); self.assertFalse(self.page("asking"))
+        # Start over at once; Undo brings the whole game back, until something moves.
+        a.press("restart"); self.assertEqual(list(a.game()["at"]), start); self.assertTrue(a.has("undo"), "the way back")
+        a.press("undo"); self.assertEqual(list(a.game()["at"]), there); self.assertEqual(self.moves(), 1)
+        a = self.start(); self.play(1, 1); self.assertEqual(list(a.game()["at"]), there, "and it was saved again")
+        a.press("restart"); a.press(f"block-{moved}"); a.press("undo")
+        self.assertEqual(list(a.game()["at"]), start); self.assertFalse(a.has("undo"), "after a move, Undo undoes only that")
 
     def test_swipe_finger_and_openings(self):
         a = self.start(); self.play(1, 3)
@@ -156,6 +160,38 @@ class UiTest(unittest.TestCase):
         before = a.game()
         a.tap(a.cell(next(c for c in range(30) if stones >> c & 1)))
         self.assertEqual(a.game(), before, "a stone never moves")
+
+    def test_short_swipes(self):
+        """A short stroke is a swipe in its main direction, never a tap: it moves the block that way, or shows it blocked."""
+        a = self.start(); self.play(1, 3)
+        p, game = a.puzzle(), a.game(); w = int(p["columns"])
+        a.press("hint"); hint = a.js(a.find("play"), "hint")
+        i, to, at = int(hint["index"]), int(hint["to"]), int(game["at"][int(hint["index"])])
+        dx, dy = to % w - at % w, to // w - at // w
+        right, down = (0.2 if dx > 0 else -0.2, 0) if abs(dx) > abs(dy) else (0, 0.2 if dy > 0 else -0.2)
+        a.swipe(at, right, down)
+        now = int(a.game()["at"][i])
+        self.assertNotEqual(now, at, "a stroke of a fifth of a cell moves the block")
+        self.assertGreater((now % w - at % w) * right + (now // w - at // w) * down, 0, "in the stroke's direction")
+        a.press("undo")
+        for j, q in enumerate(p["pieces"]):         # a block at the left wall, stroked to the left
+            if int(a.game()["at"][j]) % w == 0:
+                before = list(a.game()["at"]); a.swipe(int(before[j]), -0.2, 0)
+                self.assertEqual(list(a.game()["at"]), before, "it cannot go there")
+                self.assertEqual(self.page("cross"), j, "and says so"); break
+
+    def test_turning_the_window(self):
+        """Turning the window between lying and upright gives what a fresh start in that size gives, without warnings."""
+        def places(a):
+            b = a.find("board"); r = b.mapRectToScene(b.boundingRect())
+            return [round(v) for v in (r.x(), r.y(), r.width(), r.height(), a.find("play").property("meadowTop"), a.find("hint").mapRectToScene(a.find("hint").boundingRect()).x())]
+        fresh = {}
+        for size in ((2160, 1620), (1600, 1620)):
+            a = self.start(*size); self.play(1, 4); fresh[size] = places(a)
+        a = self.start(2160, 1620); self.play(1, 4)
+        for size in ((1600, 1620), (2160, 1620), (1600, 1620)):
+            a.view.resize(*size); QTest.qWait(30); a.settle()
+            self.assertEqual(places(a), fresh[size], size)
 
     def blank(self, cell):
         a = self.app; at = a.cell(cell)
@@ -290,10 +326,10 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         w, h = SIZES[n]
         a = self.start(w, h); self.play(1, 2); self.solve(); self.add("Maximilian Longe")
         for name, steps, act in (("home", [], None), ("levels", [{"screen": "levels", "tier": 1, "page": 0}], None), ("far", [{"screen": "levels", "tier": 5, "page": 9999}], None), ("jump", [{"screen": "jump", "tier": 1}], None),
-                                 ("play", [{"screen": "play", "tier": 1, "level": 1}], None), ("asking", [{"screen": "play", "tier": 1, "level": 3}], "ask"), ("won", [{"screen": "play", "tier": 1, "level": 2}], "win"),
+                                 ("play", [{"screen": "play", "tier": 1, "level": 1}], None), ("restarted", [{"screen": "play", "tier": 1, "level": 3}], "restart"), ("won", [{"screen": "play", "tier": 1, "level": 2}], "win"),
                                  ("tall", [{"screen": "play", "tier": 4, "level": 1}], None), ("people", [{"screen": "people"}], None), ("name", [{"screen": "name", "who": ""}], None), ("help", [{"screen": "help"}], None)):
             self.go(*steps)
-            if act == "ask": self.hint(); a.press("restart")
+            if act == "restart": self.hint(); a.press("restart")
             if act == "win": self.solve()
             with self.subTest(f"{name} at {w} x {h}"): self.look(f"{name} at {w} x {h}", w, h)
 

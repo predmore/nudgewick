@@ -10,6 +10,7 @@ Rectangle {
     property real moonY: 20 * u
     property var clear: []
     property bool festive: false        // more stars, for a perfect win
+    property real ground: height        // no star is cut by the ground
     color: "black"
     Icon { name: "moon"; visible: night.moon > 40 * night.u; width: Math.max(1, night.moon); x: night.moonX; y: night.moonY }
     Repeater {
@@ -22,7 +23,7 @@ Rectangle {
         Icon {
             required property var modelData
             name: "sparkle"; width: modelData[2] * 1.5 * night.u; x: modelData[0] * night.width - width / 2; y: modelData[1] * night.height - width / 2
-            visible: !night.clear.some(r => x + width > r.x && x < r.x + r.width && y + height > r.y && y < r.y + r.height)
+            visible: y + width < night.ground - 6 * night.u && !night.clear.some(r => x + width > r.x && x < r.x + r.width && y + height > r.y && y < r.y + r.height)
                      && !(x + width > night.moonX && x < night.moonX + night.moon && y + height > night.moonY && y < night.moonY + night.moon)
         }
     }

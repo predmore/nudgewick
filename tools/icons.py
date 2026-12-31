@@ -62,7 +62,7 @@ def icons():
     for name, (lines, filled) in ICONS.items():
         for suffix, color in (("", "black"), ("-white", "white")):
             image, p = canvas(138, 46)
-            p.setPen(QPen(QColor(color), 4.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.setPen(QPen(QColor(color), 5.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             for path in lines:
                 p.drawPath(path)
             for path in filled:
@@ -121,7 +121,7 @@ def lantern(p, ink):            # a hint: a lantern on its post, glowing
     shape(p, box(33, 4, 5.5, 41.5, 1.5), SAND, ink, 2.2)
     shape(p, box(14, 3, 24, 4.6, 1.5), SAND, ink, 2.2)
     shape(p, line((20, 7.5), (20, 11)), None, ink, 2.2)
-    for a, b in (((8, 21), (4, 19)), ((8, 28), (3.5, 28.5)), ((32, 21), (36, 19)), ((10, 36), (6, 39))):
+    for a, b in (((8, 21), (4, 19)), ((8, 28), (3.5, 28.5)), ((10, 36), (6, 39))):
         shape(p, line(a, b), None, YELLOW if mode == "" else ink, 2.2)
     shape(p, box(12, 11, 16, 4, 1.5), ink, ink)
     shape(p, box(13, 15, 14, 18, 4), YELLOW, ink)
@@ -129,15 +129,13 @@ def lantern(p, ink):            # a hint: a lantern on its post, glowing
     shape(p, box(11, 33, 18, 4, 1.5), ink, ink)
 
 
-def broom(p, ink):              # to sweep the board clean and start over: a broom leaning on a post
-    shape(p, line((33, 45.5), (33, 12), (36, 9), (39, 12), (39, 45.5), (33, 45.5)), SAND, ink, 2.2)
-    shape(p, box(30, 17, 12, 4, 1.2), SAND, ink, 2.2)
-    p.save(); p.translate(17, 45); p.rotate(24); p.translate(-17, -45)
-    shape(p, box(15, 3, 4.6, 27, 2), SAND, ink, 2.2)
-    shape(p, line((9, 33.5), (25.5, 33.5), (30, 45), (4.5, 45), (9, 33.5)), ORANGE, ink, 2.2)
-    for x in (12, 17.3, 22.5):
-        shape(p, line((x, 36.5), (x + (x - 17.3) * 0.3, 42.5)), None, ink, 1.6)
-    shape(p, box(8.5, 29.5, 17.5, 4.5, 1.3), ink, ink)
+def broom(p, ink):              # to sweep the board clean and start over: a broom, leaning
+    p.save(); p.translate(22, 45); p.rotate(22); p.translate(-22, -45)
+    shape(p, box(20, 1, 5, 28, 2), SAND, ink, 2.2)
+    shape(p, line((13, 33.5), (32, 33.5), (37, 45.5), (8, 45.5), (13, 33.5)), ORANGE, ink, 2.2)
+    for x in (16.5, 22.5, 28.5):
+        shape(p, line((x, 36.5), (x + (x - 22.5) * 0.3, 43)), None, ink, 1.6)
+    shape(p, box(12.5, 29.5, 20, 4.5, 1.3), ink, ink)
     p.restore()
 
 
@@ -164,12 +162,11 @@ def band(p, path, fill, ink, width):
         p.setPen(QPen(QColor(color), w, Qt.SolidLine, Qt.FlatCap, Qt.RoundJoin)); p.setBrush(Qt.NoBrush); p.drawPath(path)
 
 
-def steps(p, ink):              # undo: a short path that curves back to the left, ending in an arrowhead; two footprints on it
-    band(p, line((36, 46), (40, 32, 34, 22, 20, 22), (14, 22)), SAND, ink, 13)
-    head = line((15.5, 11.5), (3, 22), (15.5, 32.5)); head.closeSubpath()
-    shape(p, head, SAND, ink, 2.2)
-    shape(p, foot(36.5, 36, 1.25), ink, None)
-    shape(p, foot(24, 21.5, 1.15), ink, None)
+def steps(p, ink):              # undo: a bold arrow that curves back to the left, closed at its end
+    stroker = QPainterPathStroker(); stroker.setWidth(12); stroker.setCapStyle(Qt.FlatCap); stroker.setJoinStyle(Qt.RoundJoin)
+    body = stroker.createStroke(line((38, 44), (40, 28, 32, 19, 18, 19)))
+    head = line((19, 7), (3, 19), (19, 31)); head.closeSubpath()
+    shape(p, body.united(head).simplified(), SAND, ink, 2.6)
 
 
 def hill(p, ink):               # harder: up the hill
@@ -201,7 +198,17 @@ def tuft(p, ink):               # grass at the edge of the meadow: green blades,
     blades = line((4, 46), (8, 30), (13, 41), (19, 22), (24, 40), (30, 28), (34, 42), (40, 33), (42, 46))
     solid = QPainterPath(blades); solid.closeSubpath()
     shape(p, solid, GREEN, None)
-    shape(p, blades, None, ink, 2.2)
+
+
+def way():
+    """The path from the house on the hill down to the street: 0.62 as wide as high, and sharp at the size of the first
+    screen. It begins above the picture's edge, so the house can stand on it."""
+    image, p = canvas(900, 100)
+    curve = line((36, -5), (36, 22, 52, 28, 50, 50), (47, 74, 14, 66, 16, 105))
+    for pen, color in ((21, "black"), (15.6, SAND)):
+        p.setPen(QPen(QColor(color), pen, Qt.SolidLine, Qt.FlatCap, Qt.RoundJoin)); p.setBrush(Qt.NoBrush); p.drawPath(curve)
+    p.end()
+    small(image.copy(0, 0, 620, 900)).save(str(ROOT / "ui/icons/path.png"))
 
 
 # name: (drawing, with a white rim, variants)
@@ -228,13 +235,17 @@ def pictures():
 TIERS = ["#a1ffcb", "#009aff", "#ffff00", "#ff7600", "#ff0000"]      # Easy in mint, to stand out on the meadow
 
 
+def small(image):
+    """Few colors are used: as a picture of at most 256, a large roof stays small in bytes."""
+    return image.convertToFormat(QImage.Format_Indexed8, Qt.ThresholdDither | Qt.AvoidDither)
+
+
 def roofs():
-    """Wide roofs: over the board, one for each difficulty and width; and over a person's house, in each person's color
-    (roof-<color>.png, as wide as a board of five)."""
-    k = 120                                     # pixels to a cell
-    people = ["#ff7600", "#009aff", "#ff8dd6", "#00be00", "#ffff00", "#992aff", "#a1ffcb", "#ff0000", "#ffd473", "#0057ff"]
-    for tier, color in list(enumerate(TIERS, 1)) + [(c[1:], c) for c in people]:
-        for columns in ((4, 5) if isinstance(tier, int) else (5,)):
+    """Wide roofs over the board, one for each difficulty and width, as large as the largest cell on a full screen, so they are
+    never enlarged. The attic window is drawn by ui/Board.qml: dark while playing, lit at home."""
+    k = 330                                     # pixels to a cell
+    for tier, color in enumerate(TIERS, 1):
+        for columns in (4, 5):
             w, h = columns + 0.17 + 0.44, 0.85
             image = QImage(round(w * k), round(h * k), QImage.Format_ARGB32_Premultiplied)
             image.fill(Qt.transparent)
@@ -246,19 +257,14 @@ def roofs():
                 p.drawRoundedRect(QRectF(w * 0.7, 0.08, 0.34, 0.6), 0.06, 0.06)          # the chimney, behind
                 gable = line((0.08, h - 0.08), (w / 2, 0.1), (w - 0.08, h - 0.08)); gable.closeSubpath()
                 p.drawPath(gable)
-            p.setBrush(QColor("#ffff00"))                                               # a light in the attic
-            p.drawEllipse(QPointF(w / 2, h * 0.58), 0.17, 0.17)
-            p.setPen(QPen(Qt.black, 0.035))
-            p.drawLine(QPointF(w / 2, h * 0.58 - 0.17), QPointF(w / 2, h * 0.58 + 0.17))
-            p.drawLine(QPointF(w / 2 - 0.17, h * 0.58), QPointF(w / 2 + 0.17, h * 0.58))
             p.end()
-            image.save(str(ROOT / (f"ui/icons/roof-{tier}-{columns}.png" if isinstance(tier, int) else f"ui/icons/roof-{tier}.png")))
+            small(image).save(str(ROOT / f"ui/icons/roof-{tier}-{columns}.png"))
 
 
 def gables():
     """The roof of a house in the street, in every color of ui/Look.js: steeper than the board's, 1.2 wide and 0.62 high
-    to a house 1 wide."""
-    k = 300
+    to a house 1 wide. Drawn as large as the largest house, the one where a new name is painted."""
+    k = 1200
     for color in ("#00be00", "#009aff", "#ffff00", "#ff7600", "#ff0000", "#a1ffcb", "#0057ff", "#992aff", "#ff8dd6", "#ffd473"):
         image = QImage(round(1.2 * k), round(0.62 * k), QImage.Format_ARGB32_Premultiplied)
         image.fill(Qt.transparent)
@@ -271,43 +277,34 @@ def gables():
             gable = line((0.045, 0.575), (0.6, 0.05), (1.155, 0.575)); gable.closeSubpath()
             p.drawPath(gable)
         p.end()
-        image.save(str(ROOT / f"ui/icons/gable-{color[1:]}.png"))
-
-
-def block(p, x, y, w, h, color):
-    """A block as in ui/Block.qml: a black lip below, the body above it."""
-    p.setPen(Qt.NoPen)
-    p.setBrush(Qt.black)
-    p.drawRoundedRect(QRectF(x, y, w, h), 13, 13)
-    p.setBrush(QColor(color))
-    p.drawRoundedRect(QRectF(x + 4, y + 4, w - 8, h - 13), 9, 9)
+        small(image).save(str(ROOT / f"ui/icons/gable-{color[1:]}.png"))
 
 
 def app_icon():
-    image, p = canvas(512, 256, Qt.white)
-    block(p, 14, 14, 74, 228, "#009aff")
-    block(p, 94, 14, 148, 74, "#ffff00")
-    block(p, 94, 94, 148, 148, "#ff0000")
-    sleepy = QPen(Qt.black, 6, Qt.SolidLine, Qt.RoundCap)
-    p.setBrush(Qt.NoBrush)
-    for x, y in ((37, 116), (65, 116), (152, 44), (184, 44)):
-        p.setPen(sleepy)
-        p.drawArc(QRectF(x - 9, y - 9, 18, 18), 180 * 16, 180 * 16)
-    for x in (142, 194):
-        p.setPen(QPen(Qt.black, 5))
-        p.setBrush(Qt.white)
-        p.drawEllipse(QPointF(x, 154), 18, 18)
-        p.setPen(Qt.NoPen)
-        p.setBrush(Qt.black)
-        p.drawEllipse(QPointF(x - 5, 158), 9, 9)
-    p.setBrush(Qt.NoBrush)
-    p.setPen(sleepy)
-    p.drawArc(QRectF(150, 174, 36, 28), 200 * 16, 140 * 16)
+    """Wick at home in the night."""
+    image, p = canvas(512, 256, Qt.black)
+    p.setPen(Qt.NoPen); p.setBrush(QColor(GREEN)); p.drawRect(QRectF(0, 222, 256, 34))
+    p.setBrush(QColor(YELLOW))
+    for x, y, r in ((30, 40, 9), (226, 30, 6), (20, 118, 6), (238, 128, 8)):
+        p.save(); p.translate(x - r, y - r); p.scale(r / 23, r / 23)
+        p.drawPath(line((23, 3), (26.5, 19.5), (43, 23), (26.5, 26.5), (23, 43), (19.5, 26.5), (3, 23), (19.5, 19.5), (23, 3))); p.restore()
+    roof = line((26, 104), (128, 22), (230, 104)); roof.closeSubpath()
+    for pen, fill in ((QPen(Qt.white, 20, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), Qt.white), (QPen(Qt.black, 10, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), QColor(YELLOW))):
+        p.setPen(pen); p.setBrush(fill)
+        p.drawRect(QRectF(182, 34, 16, 40)); p.drawPath(roof)
+    p.setPen(Qt.NoPen); p.setBrush(Qt.white); p.drawRoundedRect(QRectF(41, 101, 174, 143), 16, 16)
+    p.setBrush(Qt.black); p.drawRoundedRect(QRectF(46, 104, 164, 135), 12, 12)
+    p.setBrush(QColor(RED)); p.drawRoundedRect(QRectF(54, 112, 148, 114), 8, 8)
+    for x in (98, 158):
+        p.setPen(QPen(Qt.black, 6)); p.setBrush(Qt.white); p.drawEllipse(QPointF(x, 156), 21, 21)
+        p.setPen(Qt.NoPen); p.setBrush(Qt.black); p.drawEllipse(QPointF(x, 162), 11, 11)
+    p.setPen(QPen(Qt.black, 6, Qt.SolidLine, Qt.RoundCap)); p.setBrush(Qt.NoBrush); p.drawArc(QRectF(108, 176, 40, 30), 200 * 16, 140 * 16)
     p.end()
     image.convertToFormat(QImage.Format_RGB32).save(str(ROOT / "icon.png"))
 
 
 icons()
+way()
 roofs()
 gables()
 app_icon()

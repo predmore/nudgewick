@@ -41,7 +41,7 @@ Page {
         e.accepted = true
     }
 
-    Btn { id: saver; objectName: "save"; u: page.u; text: "Save"; display: true; primary: true; width: 180 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.signY; hang: y; onClicked: page.save() }
+    Btn { id: saver; objectName: "save"; u: page.u; text: "Done"; display: true; primary: true; width: 180 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.signY; hang: y; onClicked: page.save() }
     Label { objectName: "problem"; u: page.u; size: 34; color: Look.YELLOW; text: page.problem; horizontalAlignment: Text.AlignHCenter; x: page.ui.margin; width: page.width - 2 * x; y: page.ui.header; height: 60 * page.u }
 
     // The person's own house on the meadow: a roof in their color, their face in the lit window, the name on its plate.
@@ -49,7 +49,7 @@ Page {
     Item {
         id: field
         readonly property string person: page.who || "p" + page.store.people.next
-        readonly property real pitch: page.cramped ? 0 : 0.36     // the roof, as on every person's house; none where there is no room
+        readonly property real pitch: page.cramped ? 0 : 0.56     // the roof, as on every person's house; none where there is no room
         readonly property real roofH: width * pitch
         readonly property real room: page.height - y - page.keysH - 30 * page.u      // above the keys
         readonly property real front: Math.min(width * 0.42, Math.max(width * 0.3, room - roofH))       // taller where there is room, the window and plate in its middle
@@ -57,7 +57,7 @@ Page {
         // As large as the room above the keys allows: the keys need about four rows of their own size.
         width: Math.min((page.width - 2 * page.ui.margin) / 1.2, (page.height - field.y - page.keysH - 30 * page.u) / (pitch + 0.3)); x: (page.width - width) / 2; y: page.ui.header + (page.cramped ? 0 : 60 * page.u); height: roofH + front
         Image {
-            visible: field.pitch > 0; source: "icons/gable-" + Look.person(field.person).slice(1) + ".png"; width: field.width * 1.2; height: field.width * (field.pitch + 0.04); x: -field.width * 0.1; y: 0
+            visible: field.pitch > 0; source: "icons/gable-" + Look.person(field.person).slice(1) + ".png"; width: field.width * 1.2; height: field.width * 0.62; x: -field.width * 0.1; y: 0      // in its true proportions
             sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
         }
         Rectangle {
@@ -82,7 +82,8 @@ Page {
             }
         }
     }
-    clear: [Qt.rect(0, ui.header, width, height)]
+    ground: field.y + field.height
+    clear: [Qt.rect(field.x - field.width * 0.12, field.y, field.width * 1.24, field.height), Qt.rect(0, ui.header, width, 60 * u)]
 
     // Keys: rows as on a typewriter where ten fit beside each other, else the alphabet in fewer, wider columns.
     readonly property bool roomy: width >= 1100 * u && height >= 1300 * u
@@ -110,7 +111,7 @@ Page {
             required property var modelData
             readonly property string c: page.capital || modelData.c === "ß" ? modelData.c : modelData.c.toLowerCase()
             // toy blocks in the colors of the village's name
-            objectName: "key-" + modelData.c; u: page.u; size: 48; display: true; text: c; reach: 0; fill: [Look.MINT, Look.YELLOW, Look.SKY, Look.ORANGE, Look.RED][modelData.n % 5]
+            objectName: "key-" + modelData.c; u: page.u; size: 48; display: true; text: c; reach: 0; fill: [Look.MINT, Look.YELLOW, Look.SKY, Look.ORANGE, Look.RED][modelData.n % 5]; light: modelData.n % 5 === 4
             x: modelData.x + 5 * page.u; y: page.body + modelData.y * page.tall + 5 * page.u; width: page.pitch - 10 * page.u; height: page.tall - 10 * page.u
             onClicked: page.key(c)
         }

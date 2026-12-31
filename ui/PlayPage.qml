@@ -16,7 +16,7 @@ Page {
     property var game: null
     property var hint: null             // { index, to }, until the next move
     property int cross: -1              // the block that could not move, until the next touch
-    property bool asking: false         // whether to start over
+    property var before: null           // the game before Start over, while nothing has moved since: Undo brings it back
     property bool won: false
     readonly property int moves: game ? Game.moves(game) : 0
     readonly property int stars: won ? Game.stars(moves, puzzle.par, game.hints) : 0
@@ -37,9 +37,9 @@ Page {
     // ---- touches
     function slide(index, to) {
         if (won) return
-        shop.drop(); asking = false
+        shop.drop()
         if (to < 0) { cross = index; return }       // a hint stays until the next move: it has been paid for
-        game = Game.slide(game, index, to); hint = null; cross = -1
+        game = Game.slide(game, index, to); hint = null; cross = -1; before = null
         settle()
     }
     function settle() {
@@ -57,14 +57,19 @@ Page {
         const c = Game.called(puzzle, game, cell)        // none, or several: nothing happens
         if (c && c.index >= 0) slide(c.index, c.to); else slide(-1, -1)
     }
-    function undo() { shop.drop(); asking = false; hint = null; cross = -1; game = Game.undo(game); settle() }
-    function restart() { shop.drop(); asking = false; hint = null; cross = -1; won = false; game = Game.fresh(puzzle); store.saveGame(puzzle, null) }
+    function undo() {
+        shop.drop(); hint = null; cross = -1
+        if (!game.undo.length && before) { game = before; before = null; return store.saveGame(puzzle, game) }      // back from Start over
+        game = Game.undo(game); settle()
+    }
+    // Start over at once; the game before stays at hand for Undo. A won game is not kept: it is done.
+    function restart() { shop.drop(); hint = null; cross = -1; before = won || Game.untouched(game) ? null : game; won = false; game = Game.fresh(puzzle); store.saveGame(puzzle, null) }
     function walk(steps) {          // for tools/preview.py: `steps` moves along a shortest way home, all of it with 0, no hint taken
         shop.run(new Engine.Solver(puzzle, Game.pieces(puzzle, game)), s => (s.path || []).slice(0, steps || s.path.length).forEach(m => slide(m.index, m.to)))
     }
     function askHint() {
         if (hint) return slide(hint.index, hint.to)
-        asking = false; cross = -1
+        cross = -1; before = null
         shop.run(new Engine.Solver(puzzle, Game.pieces(puzzle, game)), s => {
             if (!s.path || !s.path.length) return
             game = Game.hinted(game); store.saveGame(puzzle, game)
@@ -74,9 +79,7 @@ Page {
 
     function press(button) {        // not in the button itself, which may be gone after the first change
         switch (button) {
-        case "restart": shop.drop(); cross = -1; asking = true; break
-        case "cancel": asking = false; break
-        case "confirm": case "again": restart(); break
+        case "restart": case "again": restart(); break
         case "hint": askHint(); break
         case "undo": undo(); break
         case "levels": levels(); break
@@ -93,23 +96,32 @@ Page {
     readonly property real end: ui.corner ? Math.max(0, ui.corner - ui.margin + 8) : 0      // before AppLoad's resize handle
     readonly property real low: height - Math.max(ui.margin * 0.5, 14 * u)                  // the foot of the things
     readonly property real tall: puzzle ? puzzle.rows : Engine.TIERS[tier - 1].boards[0][1]
-    readonly property real thing: wide ? Math.min(260 * u, (side - ui.margin - end - 2 * gap) / 3) : Math.min(220 * u, (width - 2 * ui.margin - end - 2 * gap) / 3.2, height * 0.1)
+    // Upright, the size of the things follows from the width alone; lying, from the column beside the house. Kept apart, so
+    // that turning the window does not tie the two together.
+    readonly property real upright: Math.min(220 * u, (width - 2 * ui.margin - end - 2 * gap) / 3.2, height * 0.1)
+    readonly property real thing: wide ? Math.min(260 * u, (side - ui.margin - end - 2 * gap) / 3) : upright
     readonly property real thingH: thing + 36 * u
-    readonly property real meadowTop: wide ? low - 56 * u - 24 * u : low - thingH - 30 * u
+    readonly property real meadowTop: wide ? low - 56 * u - 24 * u : low - upright - 36 * u - 30 * u
     readonly property real thingY: wide ? meadowTop + 20 * u - thing : low - thingH
     readonly property real side: wide ? Math.max(3 * 120 * u + 2 * gap + ui.margin + end, width - Math.min(330 * u, (meadowTop - ui.header - 14 * u) / (tall + 1.02)) * ((puzzle ? puzzle.columns : 4) + 0.61) - 2.5 * ui.margin) : 0
     readonly property real start: wide ? width - side : ui.margin                            // where things and words begin
     readonly property real span: width - ui.margin - start - (wide ? end : 0)
-    // The cheer of a won puzzle: stars, and the word below them.
-    readonly property real star: Math.min(190 * u, span / 3.6, height * 0.09)
-    readonly property real wordH: Math.min(112 * u, height * 0.075)
-    readonly property real cheerH: star * 1.18 + 16 * u + wordH
     readonly property real teachH: (wide ? 190 : 84) * u
     readonly property real above: wide ? ui.header + moonSize + 20 * u : ui.header + 10 * u          // where words and the cheer begin
+    // Upright, the house where it stands while playing, and the sky left above its roof.
+    readonly property rect playField: Qt.rect(ui.margin, above + (learning ? teachH : 0), width - 2 * ui.margin, meadowTop - above - (learning ? teachH : 0))
+    readonly property real playCell: Math.floor(Math.min(playField.width / ((puzzle ? puzzle.columns : 4) + 0.61), playField.height / (tall + 1.02), 330 * u))
+    readonly property real skyRoom: playField.height - playCell * (tall + 1.02)
+    readonly property bool keepSize: skyRoom >= 260 * u                      // the cheer fits in the sky: the house keeps its size
+    // The cheer of a won puzzle: stars, and the word below them.
+    readonly property real star: Math.min(190 * u, span / 3.6, height * 0.09, keepSize && !wide ? (skyRoom - 40 * u) * 0.55 / 1.18 : 1e9)
+    readonly property real wordH: Math.min(112 * u, height * 0.075, keepSize && !wide ? (skyRoom - 40 * u) * 0.4 : 1e9)
+    readonly property real cheerH: star * 1.18 + 16 * u + wordH
     readonly property rect field: wide ? Qt.rect(ui.margin, ui.header + 14 * u, width - side - 1.5 * ui.margin, meadowTop - ui.header - 14 * u)
-                                       : Qt.rect(ui.margin, above + (learning ? teachH : 0) + (won ? cheerH + 16 * u : 0), width - 2 * ui.margin, meadowTop - above - (learning ? teachH : 0) - (won ? cheerH + 16 * u : 0))
+                                 : won && !keepSize ? Qt.rect(ui.margin, above + cheerH + 16 * u, width - 2 * ui.margin, meadowTop - above - cheerH - 16 * u) : playField
     moonSize: wide ? Math.min(220 * u, span * 0.42, (thingY - ui.header) * 0.36) : Math.min(150 * u, ui.header * 1.05, titleEnd - titleRight - 50 * u)
     festive: stars === 3
+    ground: meadowTop
     moonX: wide ? start + (span - moonSize) / 2 : titleEnd - moonSize - 24 * u
     moonY: wide ? ui.header + 6 * u : 8 * u
     clear: [Qt.rect(board.x - board.eaves, board.y - board.roofH, board.width + 2 * board.eaves, board.height + board.roofH), Qt.rect(start, thingY, span, low - thingY)]
@@ -121,8 +133,6 @@ Page {
         const at = (o, x) => Object.assign({ x: x, y: thingY }, o)
         const sign = (o, x, w, y) => Object.assign({ sign: true, x: x, y: y, w: w, h: 84 * u, post: base - y - 84 * u }, o)
         const restart = { name: "restart", icon: "broom", text: "Start over" }, undo = { name: "undo", icon: "steps", text: "Undo" }, hint = { name: "hint", icon: "lantern", text: "Hint" }
-        // The answer that keeps the game lies where "Start over" was, so a second tap does no harm.
-        const keep = { name: "cancel", text: "Keep playing", primary: true, display: true }, sweep = { name: "confirm", icon: "broom", text: "Start over" }
         // After one star the way leads down to an easier difficulty, after two or three up to a harder one; a sign shows the
         // roof of where it leads. Where there is none, only onward.
         const down = stars === 1, to = tier + (down ? -1 : 1)
@@ -142,7 +152,6 @@ Page {
         }
         // Hint is never where a resting right hand lies; Start over is, and it asks first.
         const order = wide ? [hint, undo, restart] : [restart, hint, undo]
-        if (asking) return [sign(keep, one(wide ? 2 : 0), slot, thingY + 20 * u), at(sweep, one(wide ? 0 : 2))]
         return order.map((o, i) => at(o, one(i)))
     }
 
@@ -171,7 +180,7 @@ Page {
         id: teach
         objectName: "teach"
         visible: page.learning && page.puzzle !== null; u: page.u; size: 42; display: true; color: "white"
-        text: page.moves === 0 ? "Tap a block to slide it" : "Bring Wick to the pink rug"
+        text: page.moves === 0 ? "Tap a block to slide it" : "Bring Wick to bed"
         x: page.start; width: page.span - (page.wide ? 0 : page.end); y: page.above; height: page.teachH
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: page.wide ? Text.AlignTop : Text.AlignVCenter
         wrapMode: Text.WordWrap; fontSizeMode: Text.Fit; lineHeight: 1.1
@@ -181,7 +190,8 @@ Page {
         id: cheer
         objectName: "cheer"
         visible: page.won
-        x: page.wide ? page.start : page.ui.margin; width: page.wide ? page.span : page.width - 2 * x; y: page.above; height: page.cheerH
+        x: page.wide ? page.start : page.ui.margin; width: page.wide ? page.span : page.width - 2 * x; height: page.cheerH
+        y: page.above + (page.keepSize && !page.wide ? Math.max(0, (page.skyRoom - page.cheerH) / 2) : 0)      // in the sky over the roof
         Stars { objectName: "stars"; n: page.stars; dark: true; arc: true; size: page.star; spacing: page.star * 0.1; anchors.horizontalCenter: parent.horizontalCenter }
         // A perfect one is said in the stars' yellow, the others in white on the night.
         Label {
@@ -197,7 +207,7 @@ Page {
         Item {
             id: key
             required property var modelData
-            readonly property bool usable: page.puzzle !== null && (modelData.name === "undo" ? page.game.undo.length > 0 : modelData.name === "restart" ? !Game.untouched(page.game) : modelData.name === "hint" ? !page.shop.busy : true)
+            readonly property bool usable: page.puzzle !== null && (modelData.name === "undo" ? page.game.undo.length > 0 || page.before !== null : modelData.name === "restart" ? !Game.untouched(page.game) : modelData.name === "hint" ? !page.shop.busy : true)
             Thing {
                 visible: !key.modelData.sign && (key.usable || key.modelData.name === "hint"); objectName: key.modelData.sign ? "" : key.modelData.name; u: page.u; picture: page.thing; room: (page.span - (page.wide ? 0 : page.end) - 2 * page.gap) / 3; enabled: key.usable
                 icon: key.modelData.icon || ""; text: key.modelData.text; x: key.modelData.x + (page.span - (page.wide ? 0 : page.end) - 2 * page.gap) / 6 - width / 2; y: key.modelData.y

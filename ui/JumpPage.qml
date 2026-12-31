@@ -3,8 +3,9 @@ import "Engine.js" as Engine
 import "Look.js" as Look
 import "People.js" as People
 
-// Going to a puzzle by its number, to play the one somebody else talks about. It is one big house on the meadow: the number
-// is painted on its front, its lit windows are the keys, and its door leads in.
+// Going to a puzzle by its number, to play the one somebody else talks about. It is one house on the meadow: the number is
+// painted in its gable, its lit windows are the keys, and its door leads in. Upright it has four floors of three windows;
+// lying, two floors of six under a wide roof.
 Page {
     id: page
     objectName: "jump"
@@ -22,49 +23,75 @@ Page {
     Component.onCompleted: forceActiveFocus()
     Keys.onPressed: e => { if (e.text >= "0" && e.text <= "9" && e.text.length === 1) key(e.text); else if (e.key === Qt.Key_Backspace) key("erase"); else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) key("go"); else return; e.accepted = true }
 
-    // The house: a roof 0.18 of its width, a front with the number and four rows of windows, as large as there is room.
+    readonly property bool wide: ui.wide
+    readonly property int across: wide ? 6 : 3
+    readonly property int floors: 12 / across
     readonly property real edge: height - Math.max(70 * u, ui.corner ? ui.corner * 0.6 : 0)
-    readonly property real wall: Math.min(width - 2 * ui.margin, (edge - ui.header - 16 * u) / 1.27)
-    readonly property real roofH: wall * 0.85 / 5.61
+    readonly property real roofK: wide ? 0.164 : 0.56                       // the roof's height, to the width of the house
+    readonly property real eavesK: wide ? 1.08 : 1.2                        // the roof's width
+    readonly property real keyK: 0.62 / across                              // a window, about as wide as high
+    readonly property real floorK: keyK * 1.34
+    readonly property real room: width - 2 * ui.margin - (ui.corner ? ui.corner : 0)      // clear of AppLoad's resize handle in a window
+    readonly property real wall: Math.min(room / eavesK, (edge - ui.header - 20 * u) / (roofK + floors * floorK + 0.05))
+    readonly property real one: wall * keyK
+    readonly property real floorH: wall * floorK
+    readonly property real frontY: edge - floors * floorH - wall * 0.05     // the top of the front
     readonly property real line: Math.max(2, Math.round(5 * u))
-    readonly property real pad: wall * 0.05
-    readonly property real plate: wall * 0.2
-    readonly property real one: (wall - 2 * pad) / 3                        // one window, with its share of the gaps
-    readonly property real row: (wall * 1.27 - roofH - 2 * pad - plate - pad) / 4
-    readonly property real houseY: edge - wall * 1.27 + roofH + 6 * u       // the top of the front
-    clear: [Qt.rect((width - wall) / 2 - wall * 0.08, houseY - roofH, wall * 1.16, edge)]
+    readonly property real wallX: ui.margin + (room - wall) / 2
+    ground: edge
+    clear: [Qt.rect(wallX - wall * (eavesK - 1) / 2, frontY - wall * roofK, wall * eavesK, height)]
 
-    Meadow { u: page.u; width: page.width; height: page.height; edge: page.edge; keep: [[(page.width - page.wall) / 2 - 40 * page.u, (page.width + page.wall) / 2 + 40 * page.u]] }
-    Image {
-        source: "icons/roof-" + page.tier + "-5.png"; width: page.wall * 1.08; height: page.roofH * 1.08; x: (page.width - width) / 2; y: page.houseY - height + page.line * 2
+    Meadow { u: page.u; width: page.width; height: page.height; edge: page.edge; keep: [[page.wallX - 60 * page.u, page.wallX + page.wall + 60 * page.u]] }
+    Image {             // the roof, with the number painted in it
+        source: "icons/" + (page.wide ? "roof-" + page.tier + "-5" : "gable-" + Look.tier(page.tier).slice(1)) + ".png"
+        width: page.wall * page.eavesK; height: page.wide ? page.wall * page.eavesK * 0.85 / 5.61 : page.wall * 0.62
+        x: page.wallX + (page.wall - width) / 2; y: page.frontY - (page.wide ? height - page.line : page.wall * 0.575)
         sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
-    }
-    Rectangle {         // the front: white rim, black wall line, white wall
-        x: (page.width - page.wall) / 2 - 3 * page.u; y: page.houseY - 3 * page.u; width: page.wall + 6 * page.u; height: page.edge - y + 4 * page.u; radius: 26 * page.u; color: "white"
-        Rectangle {
-            x: 3 * page.u; y: x; width: parent.width - 2 * x; height: parent.height - y; radius: 24 * page.u; color: "black"
-            Rectangle { x: page.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x; radius: 24 * page.u - x; color: "white" }
+        Label {
+            objectName: "typed"; u: page.u; display: true; text: page.typed ? Look.thousands(page.typed) : "?"; color: page.typed ? "black" : Look.FADED
+            size: (page.wide ? parent.height * 0.5 : page.wall * 0.2) / page.u; horizontalAlignment: Text.AlignHCenter
+            width: parent.width * (page.wide ? 0.4 : 0.44); x: (parent.width - width) / 2
+            y: page.wide ? parent.height * 0.38 : parent.height * 0.48; height: page.wide ? parent.height * 0.55 : parent.height * 0.36
         }
     }
-    Rectangle {         // the number, painted on a plate
-        x: (page.width - page.wall) / 2 + page.pad; y: page.houseY + page.pad; width: page.wall - 2 * page.pad; height: page.plate
-        radius: 18 * page.u; color: "black"
-        Rectangle { x: page.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x - 6 * page.u; radius: parent.radius - x; color: Look.SAND }
-        Label { objectName: "typed"; u: page.u; size: page.plate / page.u * 0.62; display: true; text: page.typed ? Look.thousands(page.typed) : "?"; color: page.typed ? "black" : Look.FADED; horizontalAlignment: Text.AlignHCenter; x: 20 * page.u; width: parent.width - 2 * x; height: parent.height - 6 * page.u }
+    Rectangle {         // the front: white rim, black wall line, white wall; a line between the floors
+        x: page.wallX - 3 * page.u; y: page.frontY - 3 * page.u; width: page.wall + 6 * page.u; height: page.edge - y + 4 * page.u; radius: 20 * page.u; color: "white"
+        Rectangle {
+            x: 3 * page.u; y: x; width: parent.width - 2 * x; height: parent.height - y; radius: 18 * page.u; color: "black"
+            Rectangle { x: page.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x; radius: 18 * page.u - x; color: "white" }
+        }
+        Repeater {
+            model: page.floors - 1
+            Rectangle { required property int index; x: 3 * page.u + page.line; width: parent.width - 2 * x; height: page.line; y: 3 * page.u + page.wall * 0.05 + (index + 1) * page.floorH - height / 2; color: "black" }
+        }
+    }
+    Repeater {          // the windows' sills
+        model: 11
+        Rectangle {
+            required property int index
+            readonly property int at: index < 11 ? index : 0
+            x: page.wallX + (index % page.across + 0.5) * page.wall / page.across - width / 2; width: page.one + 24 * page.u; height: Math.max(6, 16 * page.u); radius: height / 3
+            y: page.frontY + page.wall * 0.05 + Math.floor(index / page.across) * page.floorH + page.one + page.floorH * 0.12 - 2 * page.u; color: "black"
+            Rectangle { x: page.line * 0.8; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x; radius: parent.radius - x; color: Look.SAND }
+        }
     }
     Repeater {
-        model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "erase", "0", "go"]
+        model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "erase", "0", "go"].map((k, i) => page.wide && i >= 9 ? (i === 9 ? "0" : i === 10 ? "erase" : "go") : k)
         Btn {
             required property int index
             required property string modelData
             readonly property bool door: modelData === "go"
-            readonly property real wide: page.one - page.pad * 0.6
-            objectName: "key-" + modelData; u: page.u; reach: 0; display: true; size: Math.min(modelData.length > 1 ? 50 : 80, height / page.u * 0.5)
+            objectName: "key-" + modelData; u: page.u; reach: 0; display: true; size: Math.min(modelData.length > 1 ? 44 : 80, page.one / page.u * (modelData.length > 1 ? 0.28 : 0.5))
             text: modelData === "erase" ? "Erase" : door ? "Play" : modelData; enabled: modelData.length === 1 || page.typed !== ""
-            fill: modelData.length === 1 ? Look.YELLOW : modelData === "erase" ? "white" : Look.SAND
-            x: (page.width - page.wall) / 2 + page.pad + index % 3 * page.one + (page.one - width) / 2; width: door ? wide * 0.8 : wide
-            y: page.houseY + page.pad + page.plate + page.pad + Math.floor(index / 3) * page.row + (door ? page.row * 0.08 : page.row * 0.1); height: door ? page.edge - y + 2 * page.u : page.row * 0.8
+            fill: modelData.length === 1 ? Look.YELLOW : modelData === "erase" ? "white" : Look.SAND; arch: door
+            x: page.wallX + (index % page.across + 0.5) * page.wall / page.across - width / 2; width: page.one
+            y: page.frontY + page.wall * 0.05 + Math.floor(index / page.across) * page.floorH + page.floorH * 0.12
+            height: door ? page.edge - y + 2 * page.u : page.one
             onClicked: page.key(modelData)
+            Rectangle {     // the door's knob
+                visible: parent.door; width: Math.max(6, 16 * page.u); height: width; radius: width / 2; color: "black"
+                x: parent.width * 0.76; y: parent.height * 0.62
+            }
         }
     }
 }

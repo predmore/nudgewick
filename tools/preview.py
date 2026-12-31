@@ -51,7 +51,7 @@ play(3, 3, 5); a.shot(OUT / "play.png")
 next(i for i in range(len(a.puzzle()["pieces"])) if blocks(i))      # the first block that cannot move
 a.shot(OUT / "blocked.png")
 a.press("hint"); a.shot(OUT / "hint.png")
-a.press("restart"); a.shot(OUT / "asking.png"); a.press("cancel")
+a.press("restart"); a.shot(OUT / "restarted.png"); a.press("undo")
 go({"screen": "people"}); a.shot(OUT / "people.png"); a.press("add"); a.press("key-C"); a.shot(OUT / "name.png")
 go({"screen": "help"}); a.shot(OUT / "help.png")
 go({"screen": "levels", "tier": 3, "page": -1}); a.press("jump"); a.press("key-1"); a.press("key-2"); a.shot(OUT / "jump.png")
