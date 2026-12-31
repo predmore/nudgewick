@@ -1,18 +1,18 @@
 <h1 align="center">Nudgewick</h1>
 
-<p align="center"><b>A sliding-block puzzle for the reMarkable Paper Pro. Nudge the sleepy neighbors aside and bring Wick home.</b></p>
+<p align="center"><b>A sliding-block puzzle for the reMarkable Paper Pro. Nudge the sleepy neighbors aside and bring Wick to bed.</b></p>
 
 <p align="center">
   <img src="docs/showcase/hero.webp" width="900" alt="Nudgewick on three tablets: the first screen, a puzzle halfway through, and Wick asleep at home with three stars">
 </p>
 
-Nudgewick is a village where everybody is asleep, except Wick, the big red one. Wick wants to go home to the pink rug, and the
+Nudgewick is a village where everybody is asleep, except Wick, the big red one. Wick wants to go to bed, and the sleeping
 neighbors lie in the way. Tap a block and it slides into the opening beside it. That is all there is to learn, and some of
 these puzzles take eighty moves.
 
 - **Puzzles without end.** Five difficulties, 999,999 puzzles in each. None is stored: the tablet makes each one when you open it.
 - **The same for everyone.** Hard 12 is the same puzzle on every tablet, for ever. Dare a friend.
-- **Too easy?** Harder is one tap away, and so is easier. Nothing is locked.
+- **Too easy?** Every difficulty is a house on the street: tap the next one. Nothing is locked.
 - **Always solvable.** That is proven when a puzzle is made. A hint shows the next step of a shortest way home, from wherever you are.
 - **Several people, one tablet.** Everyone has their own stars and their own unfinished puzzles.
 - **Saved after every move.** Close it whenever you like.
@@ -20,7 +20,7 @@ these puzzles take eighty moves.
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/showcase/home.webp" alt="The first screen with the puzzle to go on with and five difficulties"><br><b>Go on where you left off,</b> or pick a difficulty.</td>
+    <td width="50%" align="center"><img src="docs/showcase/home.webp" alt="The first screen with the puzzle to go on with and five difficulties"><br><b>The village at night.</b> Five houses, from a hut to a crooked tower.</td>
     <td width="50%" align="center"><img src="docs/showcase/expert.webp" alt="An Expert puzzle with stones"><br><b>Stones never move.</b> The neighbors do.</td>
   </tr>
   <tr>
@@ -35,7 +35,7 @@ these puzzles take eighty moves.
 
 - **Tap a block** and it slides into the opening beside it. Tap it again and it goes on to the next place it can reach, and at last back.
 - Or **swipe** it in the direction it should go, or tap an opening with a dot.
-- **Bring Wick to the pink rug.** Its corners show through when somebody lies on it. Black stones never move.
+- **Bring Wick to the pink bed.** Its corners show through when somebody lies on it. Black stones never move.
 - **Fewer moves, more stars.** Three stars are for a perfect way home without a hint.
 
 ## Install
