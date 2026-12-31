@@ -70,8 +70,8 @@ Copy the folder to back it up. `puzzles.ini` only saves the tablet work and can 
 
 - **It has not been on a real tablet yet.** It is tested with the same version of Qt that InkBloom uses, on Linux and macOS. How the panel shows a move, and how fast
   puzzles are made there, is still to be seen.
-- A puzzle takes a computer a few hundredths of a second, a Master one up to a few seconds in the worst case. The tablet is slower, perhaps
-  ten times. So the next puzzle is made while you play, and taps are answered meanwhile; jumping to a far Master puzzle may need patience.
+- A puzzle takes a computer a tenth of a second to make, or a whole one in the worst case. The tablet is slower, perhaps ten times. So the next
+  puzzle is made while you play, and taps are answered meanwhile; the first Master puzzle may need a few seconds of patience.
 - People have no passwords and cannot be deleted in the app.
 
 ## How the puzzles are made
@@ -117,14 +117,14 @@ Nudgewick is plain QML and JavaScript, without a helper process, in the manner o
 ./build.sh          # only build: dist/nudgewick/, the ZIP and the APK
 ```
 
-It needs bash, zip and python3 (3.10 or newer), and node for the tests. They take under ten seconds. `./build.sh run --size 1620x2160` opens the full size.
+It needs bash, zip and python3 (3.10 or newer), and node for the tests. They take about twenty seconds. `./build.sh run --size 1620x2160` opens the full size.
 
 | | |
 |---|---|
 | `ui/Engine.js` | makes and solves puzzles |
 | `ui/Game.js`, `ui/People.js` | the rules of play; the people and their results |
 | `ui/Store.qml`, `ui/Workshop.qml` | what is saved; long work in small pieces |
-| `ui/Board.qml`, `ui/Block.qml`, `ui/*Page.qml` | what one sees |
+| `ui/Board.qml`, `ui/Block.qml`, `ui/House.qml`, `ui/Night.qml`, `ui/*Page.qml` | the village |
 | `tests/` | rules in node, and the packaged app played with mouse and finger, restarts, broken files, every screen in ten window sizes |
 | `tools/` | the window, the packages, icons, fonts and pictures |
 
