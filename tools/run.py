@@ -1,7 +1,7 @@
 """Opens the built game in a window on this computer, the way AppLoad loads it. ./build.sh run
   python tools/run.py [--size 810x1080] [--save FOLDER]
 Plays are kept in .deps/play, or in FOLDER. The mouse is the finger."""
-import argparse, json, pathlib, sys
+import argparse, json, os, pathlib, sys
 from PySide6.QtCore import QResource, QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickView
@@ -14,7 +14,7 @@ options = options.parse_args()
 width, height = map(int, options.size.split("x"))
 
 app = QGuiApplication(sys.argv[:1])
-assert QResource.registerResource(str(ROOT / "dist/nudgewick/resources.rcc"), "/local")
+assert QResource.registerResource(str(ROOT / os.environ.get("OUT", "dist") + "/nudgewick/resources.rcc"), "/local")
 view = QQuickView()
 view.setTitle("Nudgewick")
 view.setResizeMode(QQuickView.SizeRootObjectToView)

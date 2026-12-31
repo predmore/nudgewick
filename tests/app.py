@@ -10,7 +10,7 @@ from PySide6.QtQuick import QQuickView
 from PySide6.QtTest import QTest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PACKAGE = ROOT / "dist/nudgewick"
+PACKAGE = ROOT / os.environ.get("OUT", "dist") / "nudgewick"
 warnings = []
 qInstallMessageHandler(lambda kind, context, text: warnings.append(text) if "propagateSizeHints" not in text else None)
 gui = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])

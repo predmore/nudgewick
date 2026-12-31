@@ -1,8 +1,8 @@
 """Build a local unsigned APK v2 for Vellum. No install scripts."""
 from pathlib import Path
-import gzip, hashlib, io, re, tarfile
+import gzip, hashlib, io, os, re, tarfile
 
-out = Path('dist')
+out = Path(os.environ.get('OUT', 'dist'))
 v = Path('VERSION').read_text().strip()
 assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', v)
 base = 'home/root/xovi/exthome/appload/nudgewick'

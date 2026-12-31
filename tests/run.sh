@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
 python=.deps/venv/bin/python
 jobs=${TEST_JOBS:-8}
+export OUT=${OUT:-dist}
 
 list_jobs() {
   echo "$python tools/preview.py"
@@ -18,7 +19,7 @@ list_jobs() {
 # The output of a job goes to a log, and is shown only if it fails.
 run_job() {
   local log
-  log="build/log/$(echo "$1" | tr -c 'A-Za-z0-9.=_\n' '-').log"
+  log="$OUT/log/$(echo "$1" | tr -c 'A-Za-z0-9.=_\n' '-').log"
   SECONDS=0
   if $1 > "$log" 2>&1; then
     echo "ok  ${SECONDS}s  ${1#.deps/venv/bin/python }"
@@ -30,7 +31,7 @@ run_job() {
 }
 export -f run_job
 
-rm -rf build/log
-mkdir -p build/log
+rm -rf "$OUT/log"
+mkdir -p "$OUT/log"
 list_jobs | xargs -P "$jobs" -I{} bash -c 'run_job "$1"' run_job {}
 echo "all tests passed"

@@ -6,11 +6,13 @@
 #   ./build.sh run      builds, then opens the game in a window on this computer
 #   ./build.sh test     builds, then runs every test and draws the screens in preview/
 #
+# OUT=folder builds and tests in another folder than dist.
 # Needs bash, zip and python3; the tests also need node.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
+export OUT=${OUT:-dist}
 venv=.deps/venv
 python=$venv/bin/python
 packages=(pyside6-essentials==6.8.3)
@@ -26,33 +28,34 @@ setup() {
 }
 
 build() {
-  local rcc version
+  local rcc version work
   rcc=$(find "$venv" -path '*PySide6/Qt/libexec/rcc' 2>/dev/null | head -1)
   if [ -z "$rcc" ]; then
     echo "no rcc: run ./build.sh setup" >&2
     exit 1
   fi
   version=$(cat VERSION)
-  rm -rf dist
-  mkdir -p build dist/nudgewick
+  rm -rf "$OUT"
+  mkdir -p "$OUT/nudgewick"
+  work=$(mktemp -d)
 
   # 1. Everything in ui/ goes into one file, under the same names. It is an archive; nothing is compiled.
   {
     echo '<RCC><qresource prefix="/">'
     find ui -type f ! -name '.*' | sort | sed 's#.*#<file>&</file>#'
     echo '</qresource></RCC>'
-  } > build/application.qrc
-  cp -R ui build/
-  (cd build && "../$rcc" --binary --compress-algo zlib -o ../dist/nudgewick/resources.rcc application.qrc)
-  rm -rf build/ui
+  } > "$work/application.qrc"
+  cp -R ui "$work/"
+  "$rcc" --binary --compress-algo zlib -o "$OUT/nudgewick/resources.rcc" "$work/application.qrc"
+  rm -rf "$work"
 
   # 2. The two files AppLoad reads beside it.
-  cp manifest.json icon.png dist/nudgewick/
+  cp manifest.json icon.png "$OUT/nudgewick/"
 
   # 3. The same folder as a ZIP, to install by hand, and as a package for Vellum.
-  (cd dist && zip -qrX "nudgewick-$version.zip" nudgewick)
+  (cd "$OUT" && zip -qrX "nudgewick-$version.zip" nudgewick)
   "$python" tools/package.py
-  ls -l dist/*.zip dist/*.apk
+  ls -l "$OUT"/*.zip "$OUT"/*.apk
 }
 
 case "${1:-}" in
