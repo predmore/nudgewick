@@ -10,22 +10,14 @@ a = App(tempfile.mkdtemp())
 
 def go(*steps):
     QMetaObject.invokeMethod(a.root, "show", Q_ARG("QVariant", [{"screen": "home"}, *steps]))
-    a.settle()
+    a.settle(spare=False)       # the puzzle made ahead, for later, is not waited for
 
 
-def play(tier, level, moves=None):
-    """Solves a puzzle, or makes some moves of it, without the help of hints: the app's own solver tells the way."""
+def play(tier, level, moves=0):
+    """Solves a puzzle, or makes some moves of it, along a shortest way that the app's own solver finds; no hint is taken."""
     go({"screen": "play", "tier": tier, "level": level})
-    page = a.find("play")
-    while not page.property("won") and moves != 0:
-        a.press("hint")
-        hint = a.js(page, "hint")
-        QMetaObject.invokeMethod(page, "forget")
-        a.press(f"block-{int(hint['index'])}")
-        for _ in range(12):
-            if page.property("won") or int(a.game()["at"][int(hint["index"])]) == int(hint["to"]): break
-            a.press(f"block-{int(hint['index'])}")
-        if moves: moves -= 1
+    QMetaObject.invokeMethod(a.find("play"), "walk", Q_ARG("QVariant", moves))
+    a.settle(spare=False)
 
 
 def blocks(i):
@@ -48,11 +40,10 @@ for _ in range(8): a.press("key-erase")
 a.press("key-shift")
 for c in "BEN": a.press("key-" + c)
 a.press("save")
-for level in (1, 2, 3, 5): play(1, level)
-play(2, 1)
+for level in (1, 2, 3): play(1, level)      # a little progress for two people, no more: each puzzle takes a while
 person("Ada")
-for level in range(1, 9): play(1, level)
-for level in (1, 2, 3): play(2, level)
+for level in (1, 2, 3, 4, 6): play(1, level)
+play(2, 1)
 play(3, 1); a.shot(OUT / "solved.png")
 go({"screen": "levels", "tier": 1, "page": 0}); a.shot(OUT / "levels.png")
 play(4, 7, 3); a.shot(OUT / "expert.png")

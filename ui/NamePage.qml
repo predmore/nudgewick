@@ -42,7 +42,7 @@ Page {
     }
 
     Street { u: page.u; width: page.width; height: page.height; above: page.body + page.rows * page.tall }
-    Btn { id: saver; objectName: "save"; u: page.u; text: "Save"; display: true; fill: Look.SAND; post: page.signPost; width: 180 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.signY; onClicked: page.save() }
+    Btn { id: saver; objectName: "save"; u: page.u; text: "Save"; display: true; width: 180 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.signY; onClicked: page.save() }
     Item {
         id: field
         x: page.ui.margin; y: page.ui.header + (page.roomy ? 60 : 6) * page.u; width: page.width - 2 * x; height: (page.roomy ? 180 : 116) * page.u
@@ -58,7 +58,7 @@ Page {
             Rectangle { x: page.typed ? Math.min(parent.contentWidth + 6 * page.u, parent.width) : -10 * page.u; width: Math.max(2, 5 * page.u); height: parent.height * 0.6; anchors.verticalCenter: parent.verticalCenter; color: "black" }     // a still cursor
         }
     }
-    Label { objectName: "problem"; u: page.u; size: 34; text: page.problem; x: page.ui.margin; width: page.width - 2 * x; y: field.y + field.height; height: 76 * page.u }
+    Label { objectName: "problem"; u: page.u; size: 34; color: Look.YELLOW; text: page.problem; x: page.ui.margin; width: page.width - 2 * x; y: field.y + field.height; height: 76 * page.u }
 
     // Keys: rows as on a typewriter where ten fit beside each other, else the alphabet in fewer, wider columns.
     readonly property bool roomy: width >= 1100 * u && height >= 1300 * u

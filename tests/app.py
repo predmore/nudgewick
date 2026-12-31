@@ -35,11 +35,11 @@ class App:
         QTest.qWaitForWindowExposed(self.view)
         if wait: self.settle()
 
-    def settle(self, most=60):
-        """Until no puzzle is being made any more."""
+    def settle(self, most=60, spare=True):
+        """Until no puzzle is being made any more; with spare=False only until nobody waits for one."""
         QTest.qWait(1)
         end = time.time() + most
-        while not self.root.property("idle"):
+        while self.root.property("busy") if not spare else not self.root.property("idle"):
             assert time.time() < end, "it is still working"
             QTest.qWait(1)
         QTest.qWait(1)

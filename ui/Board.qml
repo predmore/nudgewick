@@ -39,6 +39,10 @@ Item {
         x: -board.eaves; y: -board.roofH + board.rim * 0.5; width: board.width + 2 * board.eaves; height: board.roofH
         sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
     }
+    Rectangle {         // a white rim, so the walls stand out against the night
+        readonly property real out: Math.max(2, Math.round(board.rim * 0.35))
+        x: -out; y: -out; width: parent.width + 2 * out; height: parent.height + 2 * out; radius: board.cell * 0.15 + board.rim * 0.8 + out; color: "white"
+    }
     Rectangle { anchors.fill: parent; radius: board.cell * 0.15 + board.rim * 0.8; color: "black" }
     Rectangle { x: board.rim; y: board.rim; width: parent.width - 2 * x; height: parent.height - 2 * y; radius: board.cell * 0.15; color: "white" }
     Item {

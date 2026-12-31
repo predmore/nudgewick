@@ -44,11 +44,12 @@ Item {
                     }
                 }
             }
-            Rectangle {             // the door
-                visible: floor.index === 0; color: "black"; radius: width * 0.3
-                width: house.width * 0.26; height: Math.min(floor.high * 0.82, width * 1.7); x: (house.width - width) / 2; y: house.line + floor.high - height + radius * 0.4
-                Rectangle { x: house.line; y: house.line; width: parent.width - 2 * x; height: parent.height - y - parent.radius; radius: parent.radius - house.line; color: Look.SAND }
-                Rectangle { width: house.line * 1.6; height: width; radius: width / 2; color: "black"; x: parent.width * 0.68; y: (parent.height - parent.radius) * 0.55 }
+            Item {                  // the door, rounded above and square at the floor
+                visible: floor.index === 0; clip: true
+                width: house.width * 0.26; height: Math.min(floor.high * 0.82, width * 1.7); x: (house.width - width) / 2; y: house.line + floor.high - height
+                Rectangle { width: parent.width; height: parent.height + radius; radius: width * 0.3; color: "black"
+                    Rectangle { x: house.line; y: x; width: parent.width - 2 * x; height: parent.height; radius: parent.radius - x; color: Look.SAND } }
+                Rectangle { width: house.line * 1.6; height: width; radius: width / 2; color: "black"; x: parent.width * 0.68; y: parent.height * 0.55 }
             }
         }
     }

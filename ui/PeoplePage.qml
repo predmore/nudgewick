@@ -13,20 +13,26 @@ Page {
     signal chosen
     signal typeName(string id)          // "" for a new person
     readonly property var list: store.people.list
+    // The houses stand on the meadow at the foot of the screen, as large as there is room for; with many people, further
+    // streets of them rise above, and beyond that there are pages.
     readonly property real gap: 30 * u
     readonly property real plate: 104 * u
-    readonly property int columns: Math.max(2, Math.min(5, Math.floor((width - 2 * ui.margin + gap) / (400 * u))))
-    readonly property real one: (width - 2 * ui.margin - (columns - 1) * gap) / columns
     readonly property real begin: ui.header + 30 * u
-    readonly property real foot: height - Math.max(ui.margin * 0.7, ui.corner ? ui.corner * 0.2 : 0) - (pages > 1 ? 120 * u : 0)
-    readonly property real wanted: one * 0.72 * 1.25 + plate + 24 * u           // a house of full width, and its plate
-    readonly property int rows: Math.max(1, Math.floor((height - begin - ui.margin + gap) / (wanted + gap)))
-    readonly property real tall: Math.min(wanted, (foot - begin + gap) / rows - gap)
+    readonly property real low: height - Math.max(ui.margin * 0.6, ui.corner ? ui.corner * 0.2 : 0)
+    readonly property int most: Math.max(2, Math.min(5, Math.floor((width - 2 * ui.margin + gap) / (300 * u + gap))))
+    readonly property int columns: Math.max(2, Math.min(most, list.length + 1))
+    readonly property real one: (width - 2 * ui.margin - (columns - 1) * gap) / columns
+    readonly property real biggest: Math.min(one * 0.86, 720 * u) * 1.25 + plate + 24 * u         // a row of houses as large as they get
+    readonly property int rows: Math.max(1, Math.min(Math.ceil((list.length + 1) / columns), Math.floor((low - begin + gap) / (Math.min(biggest, 330 * u) + gap))))
+    readonly property real tall: Math.min(biggest, (low - begin + gap) / rows - gap)
     readonly property int per: Math.max(1, rows * columns - 1)          // people on a page; the empty house ends every page
     readonly property int pages: Math.ceil(list.length / per)
+    readonly property real edge: low - plate - 24 * u                  // the meadow, where the front houses stand
+    clear: [Qt.rect(0, low - rows * (tall + gap), width, height)]
     Component.onCompleted: at = Math.floor(list.findIndex(p => p.id === store.people.active) / per)
     onPagesChanged: at = Math.min(at, pages - 1)
 
+    Meadow { u: page.u; width: page.width; height: page.height; edge: page.edge }
     Repeater {
         model: page.list.slice(page.at * page.per, (page.at + 1) * page.per).concat([{ id: "" }])
         Item {
@@ -36,9 +42,10 @@ Page {
             readonly property bool empty: modelData.id === ""
             readonly property bool me: modelData.id === page.store.people.active
             readonly property int stars: empty ? 0 : People.sum(me ? page.store.record : page.store.recordOf(modelData.id), 0).stars
-            readonly property real wall: Math.min(width * 0.72, (height - page.plate - 24 * page.u) / 1.25)
+            readonly property real wall: Math.min(width * 0.86, 720 * page.u, (height - page.plate - 24 * page.u) / 1.25)
             readonly property real line: Math.max(2, Math.round(4 * page.u))
-            x: page.ui.margin + index % page.columns * (page.one + page.gap); y: page.begin + Math.floor(index / page.columns) * (page.tall + page.gap); width: page.one; height: page.tall
+            readonly property int row: Math.floor(index / page.columns)
+            x: page.ui.margin + index % page.columns * (page.one + page.gap); y: page.low - page.tall - (page.rows - 1 - row) * (page.tall + page.gap); width: page.one; height: page.tall
 
             // the house
             Item {
@@ -60,14 +67,14 @@ Page {
                         Rectangle { visible: card.me; anchors { fill: parent; margins: card.line } radius: parent.radius * 0.7; color: Look.YELLOW }
                         Avatar { visible: !card.empty; person: card.modelData.id; width: parent.width * 0.72; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: card.line }
                     }
-                    Rectangle {     // the door
-                        color: "black"; radius: width * 0.3
-                        width: card.wall * 0.24; height: front.high * 0.62; x: card.wall * 0.66; y: card.line + front.high - height + radius * 0.4
-                        Rectangle { x: card.line; y: x; width: parent.width - 2 * x; height: parent.height - y - parent.radius; radius: parent.radius - x; color: Look.SAND }
+                    Item {          // the door
+                        clip: true; width: card.wall * 0.24; height: front.high * 0.62; x: card.wall * 0.66; y: card.line + front.high - height
+                        Rectangle { width: parent.width; height: parent.height + radius; radius: width * 0.3; color: "black"
+                            Rectangle { x: card.line; y: x; width: parent.width - 2 * x; height: parent.height; radius: parent.radius - x; color: Look.SAND } }
                     }
                 }
             }
-            Rectangle { x: -page.gap / 2 - 1; width: card.width + page.gap + 2; height: Math.max(2, Math.round(6 * page.u)); y: house.y + house.height - height / 2; color: "black" }       // the street
+            Rectangle { visible: card.row < page.rows - 1; x: -page.gap / 2 - 1; width: card.width + page.gap + 2; height: 16 * page.u; y: house.y + house.height - 4 * page.u; color: Look.GREEN }      // a street above the meadow
             MouseArea { id: near; objectName: "hit"; anchors.fill: house; onClicked: card.empty ? page.typeName("") : page.choose(card.modelData.id) }
 
             // the name plate, and a brush to paint a new name on it
@@ -89,6 +96,6 @@ Page {
     }
     function choose(id) { store.select(id); chosen() }
 
-    Btn { objectName: "earlier"; visible: page.pages > 1; u: page.u; icon: "back"; fill: Look.SAND; point: -1; width: 140 * page.u; x: later.x - width - 20 * page.u; y: later.y; enabled: page.at > 0; onClicked: page.at-- }
-    Btn { id: later; objectName: "later"; visible: page.pages > 1; u: page.u; icon: "next"; fill: Look.SAND; point: 1; width: 140 * page.u; x: page.width - Math.max(page.ui.margin, page.ui.corner ? page.ui.corner + 10 * page.u : 0) - width; y: page.height - 110 * page.u; enabled: page.at < page.pages - 1; onClicked: page.at++ }
+    Btn { id: earlier; objectName: "earlier"; visible: page.pages > 1; u: page.u; icon: "back"; point: -1; width: 130 * page.u; height: page.signH; x: later.x - width - 20 * page.u; y: later.y; enabled: page.at > 0; onClicked: page.at-- }
+    Btn { id: later; objectName: "later"; visible: page.pages > 1; u: page.u; icon: "next"; point: 1; width: 130 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.ui.header + 10 * page.u; enabled: page.at < page.pages - 1; onClicked: page.at++ }
 }

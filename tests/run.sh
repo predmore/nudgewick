@@ -5,14 +5,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
 python=.deps/venv/bin/python
-jobs=${TEST_JOBS:-8}
+jobs=${TEST_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 8)}
 export OUT=${OUT:-dist}
 
 list_jobs() {
   echo "$python tools/preview.py"
-  echo "$python tests/test_ui.py UiTest.test_geometry"
   for tier in 5 4 3 2 1; do echo "env TIER=$tier node --test tests/engine.test.mjs"; done
-  "$python" tests/test_ui.py list | grep -v geometry | sed "s#^#$python tests/test_ui.py #"
+  "$python" tests/test_ui.py list | sed "s#^#$python tests/test_ui.py #"
   echo "node --test tests/game.test.mjs"
 }
 

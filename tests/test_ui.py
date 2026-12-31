@@ -227,15 +227,15 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         letters = "STWBLR"
         return f"{int(p['columns'])}x{int(p['rows'])} {int(p['home'])} {int(p['par'])} " + "".join(letters[int(q["kind"])] + str(int(q["at"])) for q in p["pieces"]) + "".join(f"X{c}" for c in range(30) if int(p["stones"]) >> c & 1)
 
-    def test_same_puzzles_as_everywhere(self):
+    def same_puzzles(self, tier):
         """Qt's JavaScript makes the very puzzles that node made for tests/puzzles.json."""
         engine = QQmlEngine(); c = QQmlComponent(engine)
         c.setData(f'import QtQml\nimport "{QUrl.fromLocalFile(str(ROOT / "ui/Engine.js")).toString()}" as E\nQtObject {{ property int t; property int l; property string made: t ? E.text(E.make(t, l)) : "" }}'.encode(), QUrl("file:///probe.qml"))
         probe = c.create(); self.assertIsNotNone(probe, c.errorString())
         for name, text in LOCKED.items():
-            if name == "edition": continue
-            tier, level = map(int, name.split("-"))
-            if level <= 12 or level == 12345: 
+            if name == "edition" or not name.startswith(f"{tier}-"): continue
+            level = int(name.split("-")[1])
+            if level <= 12 or level == 12345:
                 probe.setProperty("t", 0); probe.setProperty("l", level); probe.setProperty("t", tier); self.assertEqual(probe.property("made"), text, name)
 
     # ---- the tablet
@@ -264,17 +264,17 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         self.assertGreater(changed, 0); self.assertLess(changed / len(points), 0.2)
 
     # ---- every screen, in every size
-    def test_geometry(self):
-        self.start(); self.play(1, 2); self.solve(); self.add("Maximilian Longe")
-        for n, (w, h) in enumerate(SIZES):
-            a = self.start(w, h)
-            for name, steps, act in (("home", [], None), ("levels", [{"screen": "levels", "tier": 1, "page": 0}], None), ("far", [{"screen": "levels", "tier": 5, "page": 9999}], None), ("jump", [{"screen": "jump", "tier": 1}], None),
-                                     ("play", [{"screen": "play", "tier": 1, "level": 1}], None), ("asking", [{"screen": "play", "tier": 1, "level": 10 + n}], "ask"), ("won", [{"screen": "play", "tier": 1, "level": 2}], "win"),
-                                     ("tall", [{"screen": "play", "tier": 4, "level": 1}], None), ("people", [{"screen": "people"}], None), ("name", [{"screen": "name", "who": ""}], None), ("help", [{"screen": "help"}], None)):
-                self.go(*steps)
-                if act == "ask": self.hint(); a.press("restart")
-                if act == "win": self.solve()
-                with self.subTest(f"{name} at {w} x {h}"): self.look(f"{name} at {w} x {h}", w, h)
+    def geometry(self, n):
+        """Every screen in one window size: nothing outside, too small, on something else, or under AppLoad's handle."""
+        w, h = SIZES[n]
+        a = self.start(w, h); self.play(1, 2); self.solve(); self.add("Maximilian Longe")
+        for name, steps, act in (("home", [], None), ("levels", [{"screen": "levels", "tier": 1, "page": 0}], None), ("far", [{"screen": "levels", "tier": 5, "page": 9999}], None), ("jump", [{"screen": "jump", "tier": 1}], None),
+                                 ("play", [{"screen": "play", "tier": 1, "level": 1}], None), ("asking", [{"screen": "play", "tier": 1, "level": 3}], "ask"), ("won", [{"screen": "play", "tier": 1, "level": 2}], "win"),
+                                 ("tall", [{"screen": "play", "tier": 4, "level": 1}], None), ("people", [{"screen": "people"}], None), ("name", [{"screen": "name", "who": ""}], None), ("help", [{"screen": "help"}], None)):
+            self.go(*steps)
+            if act == "ask": self.hint(); a.press("restart")
+            if act == "win": self.solve()
+            with self.subTest(f"{name} at {w} x {h}"): self.look(f"{name} at {w} x {h}", w, h)
 
     def look(self, where, w, h):
         a = self.app; window = QRectF(-1, -1, w + 2, h + 2)
@@ -298,6 +298,10 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
             for name, f in faces:
                 x = r.intersected(f); self.assertFalse(x.width() > 1 and x.height() > 1, f"{where}: the board lies under {name}")
 
+
+# One test for each window size and each difficulty, so that they run side by side.
+for _n, (_w, _h) in enumerate(SIZES): setattr(UiTest, f"test_geometry_{_w}x{_h}", lambda self, n=_n: self.geometry(n))
+for _t in range(1, 6): setattr(UiTest, f"test_same_puzzles_{_t}", lambda self, t=_t: self.same_puzzles(t))
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["list"]: print("\n".join("UiTest." + n for n in unittest.TestLoader().getTestCaseNames(UiTest)))

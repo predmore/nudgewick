@@ -39,6 +39,7 @@ Rectangle {
     Store { id: disk; file: root.saveFile }
     Workshop { id: shop; store: disk }
     readonly property bool idle: shop.idle      // for the tests
+    readonly property bool busy: shop.busy
 
     // The way here, the first screen at the bottom. Every screen is built anew when it is entered.
     property var trail: []

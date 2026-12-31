@@ -4,8 +4,9 @@ import "Game.js" as Game
 import "Look.js" as Look
 import "People.js" as People
 
-// Playing one puzzle. The board takes the room; below it only big buttons. Words only while somebody learns: the blocks
-// answer every touch with their faces, and a hint is a marked block and a ring. Once Wick is home: stars and a cheer.
+// Playing one puzzle, at night: the board is a house standing on the meadow, and the things to use stand in front of it or
+// beside it. Words only while somebody learns: the blocks answer every touch with their faces, and a hint is a marked block
+// and a ring. Once Wick is home: stars in the sky and a cheer.
 Page {
     id: page
     objectName: "play"
@@ -57,7 +58,9 @@ Page {
     }
     function undo() { shop.drop(); asking = false; hint = null; cross = -1; game = Game.undo(game); settle() }
     function restart() { shop.drop(); asking = false; hint = null; cross = -1; won = false; game = Game.fresh(puzzle); store.saveGame(puzzle, null) }
-    function forget() { game = Object.assign({}, game, { hints: 0 }); hint = null }      // for tools/preview.py
+    function walk(steps) {          // for tools/preview.py: `steps` moves along a shortest way home, all of it with 0, no hint taken
+        shop.run(new Engine.Solver(puzzle, Game.pieces(puzzle, game)), s => (s.path || []).slice(0, steps || s.path.length).forEach(m => slide(m.index, m.to)))
+    }
     function askHint() {
         if (hint) return slide(hint.index, hint.to)
         asking = false; cross = -1
@@ -81,65 +84,64 @@ Page {
         }
     }
 
-    // ---- places: the house with the things below it, or beside it. Things stand on the ground; signs on posts.
+    // ---- places. Upright, the meadow is deep and the things stand in it, below the house. Lying, the house stands on
+    // the left and the things on the right, under a large moon, both on a narrow strip of meadow.
     readonly property bool wide: ui.wide
-    readonly property real bar: (wide ? 150 : 176) * u                // a thing: its picture and its word
     readonly property real gap: 22 * u
-    readonly property real side: wide ? Math.max(420 * u, width * 0.3) : 0
-    readonly property real start: wide ? width - side : ui.margin                     // where things and words begin
-    readonly property real span: width - ui.margin - start
-    readonly property real ground: height - Math.max(ui.margin * 0.7, wide ? ui.corner : 0)
-    readonly property real end: ui.corner && !wide ? Math.max(0, ui.corner - ui.margin + 8) : 0       // before AppLoad's resize handle
-    readonly property real footY: ground - bar
-    readonly property real one: Math.min(wide ? span : (span - end - 2 * gap) / 3, 270 * u)       // the width of a thing
-    // The cheer of a won puzzle, in the night sky: stars, and the word below them. Lying, it has a night of its own over
-    // the column of things, and the house keeps its size.
+    readonly property real end: ui.corner ? Math.max(0, ui.corner - ui.margin + 8) : 0      // before AppLoad's resize handle
+    readonly property real low: height - Math.max(ui.margin * 0.5, 14 * u)                  // the foot of the things
+    readonly property real tall: puzzle ? puzzle.rows : Engine.TIERS[tier - 1].boards[0][1]
+    readonly property real thing: wide ? Math.min(260 * u, (side - ui.margin - end - 2 * gap) / 3) : Math.min(220 * u, (width - 2 * ui.margin - end - 2 * gap) / 3.2, height * 0.1)
+    readonly property real thingH: thing + 36 * u
+    readonly property real meadowTop: wide ? low - 56 * u - 24 * u : low - thingH - 30 * u
+    readonly property real thingY: wide ? meadowTop + 20 * u - thing : low - thingH
+    readonly property real side: wide ? Math.max(3 * 120 * u + 2 * gap + ui.margin + end, width - Math.min(330 * u, (meadowTop - ui.header - 14 * u) / (tall + 1.02)) * ((puzzle ? puzzle.columns : 4) + 0.61) - 2.5 * ui.margin) : 0
+    readonly property real start: wide ? width - side : ui.margin                            // where things and words begin
+    readonly property real span: width - ui.margin - start - (wide ? end : 0)
+    // The cheer of a won puzzle: stars, and the word below them.
     readonly property real star: Math.min(130 * u, span / 3.4, height * 0.085)
     readonly property real wordH: Math.min(112 * u, height * 0.075)
     readonly property real cheerH: star + 16 * u + wordH
     readonly property real teachH: (wide ? 190 : 84) * u
-    skyHeight: ui.header + (won && !wide ? cheerH + 16 * u : 0)
-    Rectangle { visible: page.won && page.wide; color: "black"; x: page.start - page.ui.margin * 0.5; width: page.width - x; y: page.ui.header - 1; height: page.cheerH + 30 * page.u }
-    readonly property rect field: wide ? Qt.rect(ui.margin, skyHeight + 14 * u, width - side - 1.5 * ui.margin, ground - skyHeight - 14 * u)
-                                       : Qt.rect(ui.margin, skyHeight + 14 * u, width - 2 * ui.margin, footY - 40 * u - (learning ? teachH : 0) - skyHeight - 14 * u)
+    readonly property real above: wide ? ui.header + moonSize + 20 * u : ui.header + 10 * u          // where words and the cheer begin
+    readonly property rect field: wide ? Qt.rect(ui.margin, ui.header + 14 * u, width - side - 1.5 * ui.margin, meadowTop - ui.header - 14 * u)
+                                       : Qt.rect(ui.margin, above + (learning ? teachH : 0) + (won ? cheerH + 16 * u : 0), width - 2 * ui.margin, meadowTop - above - (learning ? teachH : 0) - (won ? cheerH + 16 * u : 0))
+    moonSize: wide ? Math.min(220 * u, span * 0.42, (thingY - ui.header) * 0.36) : Math.min(150 * u, ui.header * 1.05, titleEnd - titleRight - 50 * u)
+    moonX: wide ? start + (span - moonSize) / 2 : titleEnd - moonSize - 24 * u
+    moonY: wide ? ui.header + 6 * u : 8 * u
+    clear: [Qt.rect(board.x - board.eaves, board.y - board.roofH, board.width + 2 * board.eaves, board.height + board.roofH), Qt.rect(start, thingY, span, low - thingY)]
+           .concat(teach.visible ? [Qt.rect(teach.x, teach.y, teach.width, teach.height)] : []).concat(won ? [Qt.rect(cheer.x, cheer.y, cheer.width, cheer.height)] : [])
 
-    // The things of the moment, with their places: a row below the house, or a column beside it.
+    // The things of the moment, with their places: a thing is a picture with its word, a sign a plank on a post.
     readonly property var keys: {
-        const sign = (o, x, w) => Object.assign({ x: x, y: wide ? o.y : footY, w: w, h: bar * 0.62, post: bar * 0.38 }, o)
-        const thing = (o, x, y) => Object.assign({ x: x, y: y, w: one, h: bar, stack: true }, o)
+        const base = thingY + thing                 // where things stand
+        const at = (o, x) => Object.assign({ x: x, y: thingY }, o)
+        const sign = (o, x, w, y) => Object.assign({ sign: true, x: x, y: y, w: w, h: 84 * u, post: base - y - 84 * u }, o)
         const restart = { name: "restart", icon: "broom", text: "Start over" }, undo = { name: "undo", icon: "steps", text: "Undo" }, hint = { name: "hint", icon: "lantern", text: "Hint" }
         // The answer that keeps the game lies where "Start over" was, so a second tap does no harm.
         const keep = { name: "cancel", text: "Keep playing", primary: true, display: true }, sweep = { name: "confirm", icon: "broom", text: "Start over" }
-        const harder = { name: "harder", icon: "hill", text: "Harder", fill: Look.SAND, point: 1 }, onward = { name: "next", text: "Next", primary: true, display: true, point: 1 }
+        const harder = { name: "harder", icon: "hill", text: "Harder", point: 1 }, onward = { name: "next", text: "Next", primary: true, display: true, point: 1 }
         const again = { name: "again", icon: "broom", text: "Again" }
         const last = tier >= Engine.TIERS.length
-        if (!wide) {
-            const right = start + span - end - one, middle = start + (span - end - one) / 2
-            if (won) {
-                const room = span - end - one - gap, w = last ? room : (room - gap) * 0.45
-                // Where a sign is too narrow for its word, the hill says it alone.
-                const up = Object.assign({}, harder, w < 220 * u ? { text: "" } : {})
-                return [thing(again, start, footY)].concat(last ? [] : [sign(up, start + one + gap, w)]).concat([sign(onward, start + span - end - (last ? room : room - w - gap), last ? room : room - w - gap)])
-            }
-            if (asking) { const half = (span - end - gap) / 2; return [Object.assign(thing(keep, start, footY), { w: half }), Object.assign(thing(sweep, start + half + gap, footY), { w: half })] }
-            return [thing(restart, start, footY), thing(undo, middle, footY), thing(hint, right, footY)]
+        const room = span - (wide ? 0 : end), slot = (room - 2 * gap) / 3
+        const one = i => start + i * (slot + gap)                          // the left of the slot i of three
+        if (won && !wide) {
+            const w = (room - slot - 2 * gap) / 2
+            return [at(again, one(0))].concat(last ? [] : [sign(harder, one(0) + slot + gap, w, thingY + 20 * u)]).concat([sign(onward, last ? one(1) : one(0) + slot + 2 * gap + w, last ? room - slot - gap : w, thingY + 20 * u)])
         }
-        const x = start + (span - one) / 2
-        if (won) {      // below the night of the cheer: onward first, then up the hill, and again at the foot
-            const top = ui.header + cheerH + 30 * u + gap, step = Math.min(bar + gap, (footY - top) / (last ? 1 : 2))
-            return [sign(Object.assign({ y: top }, onward), start, span)].concat(last ? [] : [sign(Object.assign({ y: top + step }, harder), start, span)]).concat([thing(again, x, footY)])
+        if (won) {      // lying: one post with two signs, onward above, up the hill below
+            const w = room - slot - gap, top = thingY - 84 * u - 4 * u
+            return [at(again, one(0)), sign(onward, one(1), w, top)].concat(last ? [] : [sign(harder, one(1), w, top + 84 * u + 24 * u)])     // the lower in front of the post
         }
-        if (asking) return [thing(sweep, x, footY - bar - 2 * gap), thing(keep, x, footY)]
-        return [thing(undo, x, footY - 2 * bar - 3 * gap), thing(hint, x, footY - bar - 2 * gap), thing(restart, x, footY)]
+        const order = wide ? [undo, hint, restart] : [restart, undo, hint]
+        if (asking) return [sign(keep, one(wide ? 2 : 0), slot, thingY + 20 * u), at(sweep, one(wide ? 0 : 2))]
+        return order.map((o, i) => at(o, one(i)))
     }
 
-    Btn { id: helper; objectName: "help"; u: page.u; icon: "help"; fill: Look.SAND; post: page.signPost; width: 92 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.signY; onClicked: page.help() }
-    Btn { id: grid; objectName: "levels"; u: page.u; icon: "grid"; fill: Look.SAND; post: page.signPost; width: 92 * page.u; height: page.signH; x: helper.x - width - 20 * page.u; y: helper.y; onClicked: page.press("levels") }
+    Btn { id: helper; objectName: "help"; u: page.u; icon: "help"; width: 92 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.signY; onClicked: page.help() }
+    Btn { id: grid; objectName: "levels"; u: page.u; icon: "grid"; width: 92 * page.u; height: page.signH; x: helper.x - width - 20 * page.u; y: helper.y; onClicked: page.press("levels") }
 
-    Rectangle {         // the street the house stands on
-        color: "black"; height: Math.max(3, Math.round(8 * page.u)); width: page.wide ? page.start - page.ui.margin * 0.5 : page.width
-        y: board.y + board.height - height
-    }
+    Meadow { u: page.u; width: page.width; height: page.height; edge: page.meadowTop }
     Board {
         id: board
         objectName: "board"
@@ -148,7 +150,7 @@ Page {
         roof: true; tier: page.tier
         columns: puzzle ? puzzle.columns : size[0]; rows: puzzle ? puzzle.rows : size[1]
         cell: Math.floor(Math.min(page.field.width / (columns + 0.61), page.field.height / (rows + 1.02), 330 * page.u))
-        x: page.field.x + (page.field.width - width) / 2; y: page.field.y + roofH + (page.field.height - height - roofH) / 2
+        x: page.field.x + (page.field.width - width) / 2; y: page.meadowTop - height + rim
         onTapped: index => page.tap(index)
         onSwiped: (index, right, down) => page.swipe(index, right, down)
         onOpening: cell => page.openingAt(cell)
@@ -158,10 +160,11 @@ Page {
 
     // Words for the first puzzle only: what to do, then what for.
     Label {
+        id: teach
         objectName: "teach"
-        visible: page.learning && page.puzzle !== null; u: page.u; size: 42; display: true
+        visible: page.learning && page.puzzle !== null; u: page.u; size: 42; display: true; color: "white"
         text: page.moves === 0 ? "Tap a block to slide it" : "Bring Wick to the pink rug"
-        x: page.start; width: page.span - (page.wide ? 0 : page.end); y: page.wide ? page.skyHeight + 20 * page.u : page.footY - 30 * page.u - height; height: page.teachH
+        x: page.start; width: page.span - (page.wide ? 0 : page.end); y: page.above; height: page.teachH
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: page.wide ? Text.AlignTop : Text.AlignVCenter
         wrapMode: Text.WordWrap; fontSizeMode: Text.Fit; lineHeight: 1.1
     }
@@ -170,7 +173,7 @@ Page {
         id: cheer
         objectName: "cheer"
         visible: page.won
-        x: page.wide ? page.start : page.ui.margin; width: page.wide ? page.span : page.width - 2 * x; y: page.ui.header + (page.wide ? 14 * page.u : 0); height: page.cheerH
+        x: page.wide ? page.start : page.ui.margin; width: page.wide ? page.span : page.width - 2 * x; y: page.above; height: page.cheerH
         Stars { objectName: "stars"; n: page.stars; dark: true; size: page.star; spacing: page.star * 0.1; anchors.horizontalCenter: parent.horizontalCenter }
         // A perfect one is said on yellow, like a sticker; the others in white on the night.
         Rectangle {
@@ -188,13 +191,21 @@ Page {
 
     Repeater {
         model: page.keys
-        Btn {
+        Item {
+            id: key
             required property var modelData
-            objectName: modelData.name; u: page.u; size: modelData.stack ? 34 : 44; icon: modelData.icon || ""; text: modelData.text; primary: modelData.primary === true
-            display: modelData.display === true; fill: modelData.fill || "white"; point: modelData.point || 0; post: modelData.post || 0; stack: modelData.stack === true && !modelData.primary
-            x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
-            enabled: page.puzzle !== null && (modelData.name === "undo" ? page.game.undo.length > 0 : modelData.name === "restart" ? !Game.untouched(page.game) : modelData.name === "hint" ? !page.shop.busy : true)
-            onClicked: page.press(modelData.name)
+            readonly property bool usable: page.puzzle !== null && (modelData.name === "undo" ? page.game.undo.length > 0 : modelData.name === "restart" ? !Game.untouched(page.game) : modelData.name === "hint" ? !page.shop.busy : true)
+            Thing {
+                visible: !key.modelData.sign; objectName: key.modelData.sign ? "" : key.modelData.name; u: page.u; picture: page.thing; room: (page.span - (page.wide ? 0 : page.end) - 2 * page.gap) / 3; enabled: key.usable
+                icon: key.modelData.icon || ""; text: key.modelData.text; x: key.modelData.x + (page.span - (page.wide ? 0 : page.end) - 2 * page.gap) / 6 - width / 2; y: key.modelData.y
+                onClicked: page.press(key.modelData.name)
+            }
+            Btn {
+                visible: !!key.modelData.sign; objectName: key.modelData.sign ? key.modelData.name : ""; u: page.u; size: 40; enabled: key.usable
+                icon: key.modelData.icon || ""; text: key.modelData.text; primary: key.modelData.primary === true; display: key.modelData.display === true; point: key.modelData.point || 0; post: key.modelData.post || 0
+                x: key.modelData.x; y: key.modelData.y; width: key.modelData.w || 0; height: key.modelData.h || 0
+                onClicked: page.press(key.modelData.name)
+            }
         }
     }
 }

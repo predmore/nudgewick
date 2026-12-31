@@ -3,7 +3,7 @@ Icons come in black and in white, for a pressed button. They are pictures and no
 import math, os, pathlib
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPainterPath, QPainterPathStroker, QPen, QTransform
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 app = QGuiApplication(["icons"])
@@ -86,17 +86,21 @@ def icons():
     pictures()
 
 
-# ---- Things of the village, in color. Each comes in black ink and in white ink, for a pressed button.
+# ---- Things of the village, in color, drawn to stand in the night: a white rim goes around each, so that black lines
+# stay seen on black. "-white" is for a pressed button; "-off", gray lines only, for a thing that cannot be used now.
 YELLOW, ORANGE, SAND, GREEN, RED, ROSE, BLUE = "#ffff00", "#ff7600", "#ffd473", "#00be00", "#ff0000", "#ff8dd6", "#0057ff"
-
-
-OFF = "#707070"           # Look.FADED: a thing that cannot be used now is drawn in its gray, without color
+OFF = "#707070"           # Look.FADED
+RIM = 3.4                 # the width of the white rim, beyond the line
+mode = ""                 # "rim" while the rim is drawn, "off" for gray lines
 
 
 def shape(p, path, fill, ink, width=2.6):
-    if ink == OFF and fill and fill != OFF: fill = "white"
-    p.setPen(QPen(QColor(ink), width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin) if ink else Qt.NoPen)
-    p.setBrush(QColor(fill) if fill else Qt.NoBrush)
+    if mode == "rim":
+        p.setPen(QPen(Qt.white, width + RIM if ink else RIM, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)); p.setBrush(Qt.white if fill else Qt.NoBrush)
+    elif mode == "off":
+        p.setPen(QPen(QColor(OFF), width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)); p.setBrush(Qt.NoBrush)
+    else:
+        p.setPen(QPen(QColor(ink), width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin) if ink else Qt.NoPen); p.setBrush(QColor(fill) if fill else Qt.NoBrush)
     p.drawPath(path)
 
 
@@ -106,38 +110,58 @@ def box(x, y, w, h, r=2.0):
     return path
 
 
-def lantern(p, ink):            # a hint: Wick holds up a lantern
-    shape(p, line((17, 9), (17, 3, 29, 3, 29, 9)), None, ink, 2.6)
-    shape(p, box(13, 9, 20, 5, 1.5), ink, ink)
-    shape(p, box(14, 14, 18, 21, 4), YELLOW, ink)
-    shape(p, line((23, 31), (18.5, 26, 21, 21, 23, 18), (25, 21, 27.5, 26, 23, 31)), ORANGE, ink, 1.8)
-    shape(p, box(12, 35, 22, 5, 1.5), ink, ink)
+def lantern(p, ink):            # a hint: a lantern on its post, glowing
+    shape(p, box(33, 4, 5.5, 41.5, 1.5), SAND, ink, 2.2)
+    shape(p, box(14, 3, 24, 4.6, 1.5), SAND, ink, 2.2)
+    shape(p, line((20, 7.5), (20, 11)), None, ink, 2.2)
+    for a, b in (((8, 21), (4, 19)), ((8, 28), (3.5, 28.5)), ((32, 21), (36, 19)), ((10, 36), (6, 39))):
+        shape(p, line(a, b), None, YELLOW if mode == "" else ink, 2.2)
+    shape(p, box(12, 11, 16, 4, 1.5), ink, ink)
+    shape(p, box(13, 15, 14, 18, 4), YELLOW, ink)
+    shape(p, line((20, 30), (16.5, 26, 18.5, 22, 20, 19), (21.5, 22, 23.5, 26, 20, 30)), ORANGE, ink, 1.6)
+    shape(p, box(11, 33, 18, 4, 1.5), ink, ink)
 
 
-def broom(p, ink):              # to sweep the board clean and start over
-    p.save(); p.translate(23, 23); p.rotate(32); p.scale(0.86, 0.86); p.translate(-23, -23)
-    shape(p, box(20.5, 1, 5, 25, 2), SAND, ink)
-    shape(p, line((14, 30), (32, 30), (37, 44), (9, 44), (14, 30)), ORANGE, ink)
-    for x in (18, 23, 28):
-        shape(p, line((x, 33), (x + (x - 23) * 0.35, 41)), None, ink, 1.8)
-    shape(p, box(14, 25.5, 18, 5, 1.5), ink, ink)
+def broom(p, ink):              # to sweep the board clean and start over: a broom leaning on a post
+    shape(p, line((33, 45.5), (33, 12), (36, 9), (39, 12), (39, 45.5), (33, 45.5)), SAND, ink, 2.2)
+    shape(p, box(30, 17, 12, 4, 1.2), SAND, ink, 2.2)
+    p.save(); p.translate(17, 45); p.rotate(24); p.translate(-17, -45)
+    shape(p, box(15, 3, 4.6, 27, 2), SAND, ink, 2.2)
+    shape(p, line((9, 33.5), (25.5, 33.5), (30, 45), (4.5, 45), (9, 33.5)), ORANGE, ink, 2.2)
+    for x in (12, 17.3, 22.5):
+        shape(p, line((x, 36.5), (x + (x - 17.3) * 0.3, 42.5)), None, ink, 1.6)
+    shape(p, box(8.5, 29.5, 17.5, 4.5, 1.3), ink, ink)
     p.restore()
 
 
 def foot(x, y, k=1.0):
-    """A footprint walking left: the sole and four toes in front."""
+    """A footprint coming down: the sole, and four toes in front."""
     path = QPainterPath()
-    path.addEllipse(QPointF(x, y), 7.2 * k, 4.4 * k)
-    for dx, dy, r in ((-8.6, -3.6, 1.7), (-9.6, 0, 1.8), (-8.8, 3.6, 1.6), (-6.6, 6.2, 1.3)):
+    path.addEllipse(QPointF(x, y), 4.4 * k, 2.8 * k)
+    for dx, dy, r in ((-5.4, -2.6, 1.1), (-6.1, 0, 1.15), (-5.6, 2.4, 1.0), (-4.1, 4.1, 0.85)):
         path.addEllipse(QPointF(x + dx * k, y + dy * k), r * k, r * k)
-    return path
+    t = QTransform().translate(x, y).rotate(-95).translate(-x, -y)
+    return t.map(path)
 
 
-def steps(p, ink):              # undo: footprints that turn back
-    shape(p, line((40, 13), (40, 4, 26, 4, 22, 9)), None, ink, 2.6)
-    shape(p, line((26, 5), (21.5, 9.5), (27, 12)), None, ink, 2.6)
-    shape(p, foot(25, 24), ink, None)
-    shape(p, foot(36, 37), ink, None)
+def band(p, path, fill, ink, width):
+    """A road of even width along a line, with its edges drawn."""
+    if mode == "rim":
+        p.setPen(QPen(Qt.white, width + 2.2 + RIM, Qt.SolidLine, Qt.FlatCap, Qt.RoundJoin)); p.setBrush(Qt.NoBrush); p.drawPath(path)
+        return
+    if mode == "off":           # only its edges
+        stroker = QPainterPathStroker(); stroker.setWidth(width); stroker.setCapStyle(Qt.FlatCap); stroker.setJoinStyle(Qt.RoundJoin)
+        p.setPen(QPen(QColor(OFF), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)); p.setBrush(Qt.NoBrush); p.drawPath(stroker.createStroke(path).simplified())
+        return
+    for color, w in ((ink, width + 2.2), (fill, width - 2.2)):
+        p.setPen(QPen(QColor(color), w, Qt.SolidLine, Qt.FlatCap, Qt.RoundJoin)); p.setBrush(Qt.NoBrush); p.drawPath(path)
+
+
+def steps(p, ink):              # undo: footprints coming back down a winding path
+    band(p, line((26, 47), (30, 38, 12, 34, 13, 26), (14, 18, 30, 19, 28, 10)), SAND, ink, 11)
+    shape(p, foot(23, 38.5, 0.82).translated(0, 0), ink, None)
+    shape(p, foot(16, 28, 0.72), ink, None)
+    shape(p, foot(25, 17, 0.62), ink, None)
 
 
 def hill(p, ink):               # harder: up the hill
@@ -165,15 +189,25 @@ def sparkle(p, ink):            # a star in the sky, only to look at
     shape(p, path, YELLOW, None)
 
 
-PICTURES = {"lantern": lantern, "broom": broom, "steps": steps, "hill": hill, "brush": brush, "moon": moon, "sparkle": sparkle}
+def tuft(p, ink):               # grass at the edge of the meadow
+    shape(p, line((4, 46), (8, 30), (13, 41), (19, 22), (24, 40), (30, 28), (34, 42), (40, 33), (42, 46), (4, 46)), GREEN, ink, 2.2)
+
+
+# name: (drawing, with a white rim, variants)
+PICTURES = {"lantern": (lantern, True, ("", "-off")), "broom": (broom, True, ("", "-off")), "steps": (steps, True, ("", "-off")),
+            "hill": (hill, False, ("", "-white")), "brush": (brush, False, ("", "-white")), "moon": (moon, False, ("",)),
+            "sparkle": (sparkle, False, ("",)), "tuft": (tuft, False, ("",))}
 
 
 def pictures():
-    for name, draw in PICTURES.items():
-        for suffix, ink in (("", "black"), ("-white", "white"), ("-off", OFF)):
-            if suffix and name in ("moon", "sparkle"): continue
-            image, p = canvas(184, 46)
-            draw(p, ink)
+    global mode
+    for name, (draw, rim, variants) in PICTURES.items():
+        for suffix in variants:
+            image, p = canvas(276 if rim else 184, 46)
+            p.translate(23, 23); p.scale(0.92, 0.92); p.translate(-23, -23)       # room for the rim
+            for mode in (["rim", ""] if rim and not suffix else ["off"] if suffix == "-off" else [""]):
+                draw(p, "white" if suffix == "-white" else "black")
+            mode = ""
             p.end()
             image.save(str(ROOT / f"ui/icons/{name}{suffix}.png"))
 
@@ -193,10 +227,10 @@ def roofs():
             p = QPainter(image)
             p.setRenderHint(QPainter.Antialiasing)
             p.scale(k, k)
-            ink = QPen(Qt.black, 0.07, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
-            p.setPen(ink); p.setBrush(QColor(color))
-            p.drawRoundedRect(QRectF(w * 0.7, 0.08, 0.34, 0.6), 0.06, 0.06)              # the chimney, behind
-            p.drawPath(line((0.06, h - 0.03), (w / 2, 0.1), (w - 0.06, h - 0.03), (0.06, h - 0.03)))
+            for pen, fill in ((QPen(Qt.white, 0.13, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), Qt.white), (QPen(Qt.black, 0.07, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), QColor(color))):
+                p.setPen(pen); p.setBrush(fill)          # first a white rim, to be seen against the night
+                p.drawRoundedRect(QRectF(w * 0.7, 0.08, 0.34, 0.6), 0.06, 0.06)          # the chimney, behind
+                p.drawPath(line((0.06, h - 0.03), (w / 2, 0.1), (w - 0.06, h - 0.03), (0.06, h - 0.03)))
             p.setBrush(QColor("#ffff00"))                                               # a light in the attic
             p.drawEllipse(QPointF(w / 2, h * 0.58), 0.17, 0.17)
             p.setPen(QPen(Qt.black, 0.035))
@@ -216,9 +250,10 @@ def gables():
         p = QPainter(image)
         p.setRenderHint(QPainter.Antialiasing)
         p.scale(k, k)
-        p.setPen(QPen(Qt.black, 0.035, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)); p.setBrush(QColor(color))
-        p.drawRoundedRect(QRectF(0.78, 0.05, 0.15, 0.4), 0.03, 0.03)
-        p.drawPath(line((0.03, 0.6), (0.6, 0.04), (1.17, 0.6), (0.03, 0.6)))
+        for pen, fill in ((QPen(Qt.white, 0.07, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), Qt.white), (QPen(Qt.black, 0.035, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), QColor(color))):
+            p.setPen(pen); p.setBrush(fill)
+            p.drawRoundedRect(QRectF(0.78, 0.05, 0.15, 0.4), 0.03, 0.03)
+            p.drawPath(line((0.04, 0.59), (0.6, 0.05), (1.16, 0.59), (0.04, 0.59)))
         p.end()
         image.save(str(ROOT / f"ui/icons/gable-{color[1:]}.png"))
 
