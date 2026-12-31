@@ -255,6 +255,46 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         self.assertEqual(a.text("name"), "AdaM")
         a = self.start(); self.assertEqual(a.text("name"), "AdaM")
 
+    def test_no_game_is_forgotten(self):
+        a = self.start()
+        for level in range(1, 46): self.play(1, level); self.hint()
+        a = self.start()
+        for level in (1, 2, 45): self.play(1, level); self.assertEqual(self.moves(), 1, level)
+
+    def test_a_win_that_is_cut_off(self):
+        """The app is stopped after the end of the game is written and before the record is: the stars are there all the same."""
+        a = self.start(); self.play(1, 1); record = self.folder / "players/p1/record.ini"; before = record.read_bytes(); self.solve()
+        a.close(); self.app = None; record.write_bytes(before)
+        a = self.start(); self.assertEqual(a.text("offer"), "Easy 2"); self.assertGreater(a.find("house-1").property("lit"), 0)
+        self.play(1, 1); self.assertEqual(self.moves(), 0)
+
+    def test_nobody_gets_the_files_of_another(self):
+        """The list of people is damaged: its copy knows them. Both are, and a record too: a new person still starts empty."""
+        a = self.start(); self.add("Ada"); self.play(1, 1); self.hint(); a.close(); self.app = None
+        people, copy = self.folder / "nudgewick.ini", self.folder / "nudgewick-copy.ini"
+        people.write_bytes(b"[people]\nlist=[{")
+        a = self.start(); self.assertEqual(a.text("name"), "Ada"); a.close(); self.app = None
+        for f in (people, copy, self.folder / "players/p2/record.ini"): f.write_bytes(b"")
+        a = self.start(); self.add("Bob"); self.play(1, 1); self.assertEqual(self.moves(), 0)
+
+    def test_a_damaged_puzzle_is_made_again(self):
+        a = self.start(); self.play(1, 1); whole = self.said(); a.close(); self.app = None
+        f = self.folder / "puzzles.ini"; text = f.read_text(); home = whole.split()[1]
+        f.write_text(text.replace(f" {home} ", " 0 ", 1)); self.assertNotEqual(f.read_text(), text)
+        a = self.start(); self.play(1, 1); self.assertEqual(self.said(), whole)
+
+    def test_playing_again_is_offered_again(self):
+        a = self.start(); self.play(1, 1); self.solve(); a.press("again"); self.hint(); a.press("back")
+        self.assertEqual(a.text("offer"), "Easy 1"); a.press("house-1"); self.assertEqual(self.moves(), 1)
+
+    def test_the_street_in_another_window(self):
+        """The level in sight stays in sight when the window changes, also at the very end of the street."""
+        for level in (999999, 1000, 7):
+            a = self.start(810, 1080); self.go({"screen": "levels", "tier": 1, "level": level})
+            for size in ((1620, 2160), (2160, 1620), (400, 533), (810, 1080)):
+                a.view.resize(*size); a.settle(); self.assertTrue(a.has(f"level-{level}"), (level, size))
+            self.assertEqual(a.has("later"), level < 999999)
+
     def test_the_brush_leaves_the_name_alone(self):
         """All of the name plate chooses the person, also where the brush reaches under it in a small window."""
         self.start(); self.add("Maximilian Longe")
@@ -268,7 +308,7 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
     def test_broken_files(self):
         a = self.start(); self.play(1, 1); self.hint(); self.play(1, 2); self.solve(); self.add("Ada"); self.go({"screen": "people"}); a.press("person-p1")
         a.close(); self.app = None
-        files = sorted(self.folder.rglob("*.ini")); self.assertEqual(len(files), 5, files)
+        files = sorted(self.folder.rglob("*.ini")); self.assertEqual(len(files), 6, files)
         whole = {f: f.read_bytes() for f in files}
         for broken in (b"", b"\x00\xff garbage [", b"[people]\nlist=[{]\n[General]\nrecord={\"best\":5}\ngames=[]\npuzzles={\"1-1\":\"4x4 0 1 B0B1\",\"1-2\":7}\nedition=1\n"):
             for f in files:
@@ -321,7 +361,7 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
     def test_nothing_runs_when_idle(self):
         a = self.start(); frames = []
         a.view.frameSwapped.connect(lambda: frames.append(1))
-        for steps in ([], [{"screen": "levels", "tier": 1, "page": -1}], [{"screen": "play", "tier": 1, "level": 1}], [{"screen": "people"}], [{"screen": "help"}]):
+        for steps in ([], [{"screen": "levels", "tier": 1, "level": 0}], [{"screen": "play", "tier": 1, "level": 1}], [{"screen": "people"}], [{"screen": "help"}]):
             self.go(*steps); QTest.qWait(150); frames.clear(); QTest.qWait(400)
             self.assertEqual(len(frames), 0, steps)
 
@@ -338,7 +378,7 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         """Every screen in one window size: nothing outside, too small, on something else, or under AppLoad's handle."""
         w, h = SIZES[n]
         a = self.start(w, h); self.play(1, 2); self.solve(); self.add("Maximilian Longe")
-        for name, steps, act in (("home", [], None), ("levels", [{"screen": "levels", "tier": 1, "page": 0}], None), ("far", [{"screen": "levels", "tier": 5, "page": 9999}], None), ("jump", [{"screen": "jump", "tier": 1}], None),
+        for name, steps, act in (("home", [], None), ("levels", [{"screen": "levels", "tier": 1, "level": 1}], None), ("far", [{"screen": "levels", "tier": 5, "level": 299999}], None), ("jump", [{"screen": "jump", "tier": 1}], None),
                                  ("play", [{"screen": "play", "tier": 1, "level": 1}], None), ("restarted", [{"screen": "play", "tier": 1, "level": 3}], "restart"), ("won", [{"screen": "play", "tier": 1, "level": 2}], "win"),
                                  ("tall", [{"screen": "play", "tier": 4, "level": 1}], None), ("people", [{"screen": "people"}], None), ("name", [{"screen": "name", "who": ""}], None), ("help", [{"screen": "help"}], None)):
             self.go(*steps)

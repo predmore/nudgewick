@@ -82,16 +82,16 @@ function sum(r, tier) {
 }
 // The first puzzle not solved yet, from this level on.
 function nextOpen(r, tier, level) {
-    level = Math.min(level, HIGHEST)
-    while (level < HIGHEST && best(r, tier, level)) level++
+    while (level <= HIGHEST && best(r, tier, level)) level++
+    if (level > HIGHEST) for (level = 1; level < HIGHEST && best(r, tier, level);) level++        // after the last one, what was left out
     return place(tier, level)
 }
 // What to play in one difficulty: the puzzle opened last there, if it is begun, and else the first that is not solved.
 // `games` has a key for each puzzle that is begun, the latest last.
 function ahead(r, games, tier) {
     var begun = Object.keys(games).filter(function (k) { return k.charAt(0) === String(tier) }).pop()
-    if (r.last.tier === tier) return offered(r)
+    if (r.last.tier === tier) return offered(r, games)
     return begun ? place(tier, Number(begun.slice(2))) : nextOpen(r, tier, 1)
 }
-// What to offer first: the puzzle opened last, or once it is solved the next one of its difficulty.
-function offered(r) { return nextOpen(r, r.last.tier, r.last.level) }
+// What to offer first: the puzzle opened last, also when it is played once more, or once it is done the next of its difficulty.
+function offered(r, games) { return key(r.last.tier, r.last.level) in games ? r.last : nextOpen(r, r.last.tier, r.last.level) }

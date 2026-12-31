@@ -43,7 +43,7 @@ Page {
     }
     function settle() {
         if (!Game.solved(puzzle, game)) return store.saveGame(puzzle, game)
-        store.finished(tier, level, moves, Game.stars(moves, puzzle.par, game.hints), game.hints); store.saveGame(puzzle, null)
+        store.finished(puzzle, moves, Game.stars(moves, puzzle.par, game.hints), game.hints)
         won = true
     }
     function tap(index) {

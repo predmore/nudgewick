@@ -15,7 +15,7 @@ Item {
     property var shop
     readonly property real u: ui.u
     readonly property bool wide: ui.wide
-    readonly property var offer: People.offered(store.record)
+    readonly property var offer: People.offered(store.record, store.games)
     property var puzzle: null
     property var game: null
     readonly property bool begun: game !== null && !Game.untouched(game)

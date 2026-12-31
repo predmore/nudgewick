@@ -2,7 +2,7 @@ import QtQuick
 import "Engine.js" as Engine
 import "Look.js" as Look
 
-// How to play: three little scenes, a few words each. Upright they lie below each other, each on its own strip of
+// How to play: one little puzzle from its start to its end in three scenes, a few words each. Upright they lie below each other, each on its own strip of
 // meadow; lying, side by side on one meadow, the words above.
 Page {
     id: page
@@ -10,9 +10,9 @@ Page {
     title: "How to play"
     readonly property bool wide: ui.wide
     readonly property var parts: [
-        { text: "Bring Wick to bed.", puzzle: "4x3 6 1 B0T2S3S8S9", at: null, undo: [] },
-        { text: "Tap or swipe a block to slide it.", puzzle: "4x3 6 1 B0T2S3S8S9", at: [0, 6, 3, 8, 9], undo: [[1, 2, 6]] },
-        { text: "Fewer moves, more stars.", puzzle: "4x3 6 1 B6T0S1S8S9", at: null, undo: [], stars: true }]
+        { text: "Bring Wick to bed.", puzzle: "4x3 2 2 B0S2S8S9S11", at: [0, 2, 8, 9, 11], undo: [] },
+        { text: "Tap or swipe a block to slide it.", puzzle: "4x3 2 2 B0S2S8S9S11", at: [0, 10, 8, 9, 11], undo: [[1, 2, 10]] },
+        { text: "Fewest moves, no hints: three stars.", puzzle: "4x3 2 2 B0S2S8S9S11", at: [2, 10, 8, 9, 11], undo: [], stars: true }]
     readonly property real one: wide ? (width - 4 * ui.margin) / 3 : width - 2 * ui.margin
     readonly property real tall: wide ? height - ui.header - ui.margin : (height - ui.header - 20 * u) / 3
     readonly property real words: wide ? Math.min(200 * u, tall * 0.26) : 0

@@ -114,7 +114,8 @@ test('people: names, numbers and broken lists', () => {
 })
 test('a difficulty goes on where it was left, and the last puzzle is the last', () => {
   const solved = People.withResult(People.withLast(People.freshRecord(), 1, 999999), 1, 999999, [9, 1, 0])
-  assert.deepEqual(plain(People.nextOpen(solved, 1, 1000000)), { tier: 1, level: 999999 })
+  assert.deepEqual(plain(People.nextOpen(solved, 1, 1000000)), { tier: 1, level: 1 }, 'after the last one, what was left out')
+  assert.deepEqual(plain(People.offered(solved, {})), { tier: 1, level: 1 })
   const r = People.withLast(People.freshRecord(), 1, 1), games = { '2-7': '', '2-10': '', '1-1': '' }
   assert.deepEqual(plain(People.ahead(r, games, 2)), { tier: 2, level: 10 })
   assert.deepEqual(plain(People.ahead(r, games, 3)), { tier: 3, level: 1 })
@@ -126,7 +127,7 @@ test('records keep the best, and what is broken stays out', () => {
   r = People.withResult(r, 3, 12, [30, 3, 0]); r = People.withResult(r, 3, 12, [30, 2, 1]); assert.deepEqual(plain(People.best(r, 3, 12)), [30, 3, 0])
   r = People.withLast(People.withResult(r, 1, 1, [9, 1, 0]), 3, 12)
   assert.deepEqual(plain(People.sum(r, 0)), { solved: 2, stars: 4 }); assert.deepEqual(plain(People.sum(r, 3)), { solved: 1, stars: 3 })
-  assert.deepEqual(plain(People.offered(r)), { tier: 3, level: 13 })
+  assert.deepEqual(plain(People.offered(r, {})), { tier: 3, level: 13 }); assert.deepEqual(plain(People.offered(r, { '3-12': '' })), { tier: 3, level: 12 }, 'played once more')
   assert.deepEqual(plain(People.parseRecord(People.recordText(r))), plain(r))
   assert.deepEqual(plain(People.parseRecord('{"best":{"9-1":[1,3,0],"1-0":[1,3,0],"1-2":[0,3,0],"1-3":[5,9,0],"__proto__":[1,1,1],"1-4":[5,2]},"last":{"tier":8,"level":1}}')), { best: { '1-4': [5, 2, 0] }, last: { tier: 1, level: 1 } })
   assert.deepEqual(plain(People.parseRecord('[')), plain(People.freshRecord()))

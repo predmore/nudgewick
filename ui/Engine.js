@@ -366,6 +366,16 @@ function text(p) {
     for (var c = 0; c < p.columns * p.rows; c++) if (p.stones & 1 << c) stones += "X" + c
     return p.columns + "x" + p.rows + " " + p.home + " " + p.par + " " + p.pieces.map(function (q) { return LETTERS[q.kind] + q.at }).join("") + stones
 }
+// What is kept on disk carries a sum of its own, so that a damaged puzzle is made again and never played.
+function sealed(tierId, level, text) {
+    var sum = mix(Math.imul(EDITION, 0x9e3779b1) ^ mix(tierId) + level)
+    for (var i = 0; i < text.length; i++) sum = mix(sum ^ text.charCodeAt(i)) + i | 0
+    return text + " #" + (sum >>> 0).toString(16)
+}
+function unsealed(tierId, level, s) {
+    var text = String(s).split(" #")[0]
+    return sealed(tierId, level, text) === s ? parse(tierId, level, text) : null
+}
 function parse(tierId, level, s) {
     var m = /^([3-6])x([3-6]) (\d+) (\d+) ((?:[STWBLRX]\d+)+)$/.exec(String(s))
     if (!m || m[1] * m[2] > 30) return null

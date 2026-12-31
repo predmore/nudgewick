@@ -35,8 +35,8 @@ these puzzles take eighty moves.
 
 - **Tap a block** and it slides into the opening beside it. Tap it again and it goes on to the next place it can reach, and at last back.
 - Or **swipe** it, and it slides that way as far as it goes. Or tap an opening with a dot.
-- **Bring Wick to the pink bed.** Its corners show through when somebody lies on it. Black stones never move.
-- **Fewer moves, more stars.** Three stars are for a perfect way home without a hint.
+- **Bring Wick to the pink bed.** Its frame shows even when somebody lies on it. Black stones never move.
+- **Fewer moves, more stars.** Three stars are for the shortest way to bed, without a hint.
 
 ## Install
 
@@ -63,7 +63,7 @@ vellum add --allow-untrusted ./nudgewick-VERSION-r0.apk
 
 Use one of the two ways, not both. To leave the game, tap **Close** on the first screen.
 
-**Your games** are in `/home/root/.config/nudgewick`: `nudgewick.ini` holds the people, `players/p1` what one of them has solved and begun.
+**Your games** are in `/home/root/.config/nudgewick`: `nudgewick.ini` (and its copy) holds the people, `players/p1` what one of them has solved and begun.
 Copy the folder to back it up. `puzzles.ini` only saves the tablet work and can be deleted.
 
 ## Not yet known

@@ -129,14 +129,29 @@ Item {
                         Rectangle { anchors.centerIn: parent; width: parent.width * 0.7; height: width; radius: width / 2; color: "white" } } }
             }
         }
-        // The bed's four posts stand above the neighbors, so home can be found while they lie on it; Wick lies over them.
+        // The bed's frame and its four posts stand above the neighbors, so home can be found while they lie on it; Wick lies
+        // over them. The frame runs on the lines between the cells, beside every face and between the eyes of a wide one.
+        Repeater {
+            model: board.puzzle && !board.solved ? 4 : 0
+            Rectangle {
+                required property int index
+                readonly property real d: board.cell * 0.09
+                readonly property bool lying: index < 2
+                z: 1; color: "black"
+                readonly property real out: board.inset + d / 2             // from the bed's edge
+                width: lying ? 2 * board.cell + d : d; height: lying ? d : 2 * board.cell + d
+                x: bed.x - out + (index === 3 ? 2 * board.cell : 0); y: bed.y - out + (index === 1 ? 2 * board.cell : 0)
+                Rectangle { anchors { fill: parent; margins: bed.line } color: Look.ROSE }
+            }
+        }
         Repeater {
             model: board.puzzle && !board.solved ? 4 : 0
             Rectangle {
                 required property int index
                 readonly property real d: board.cell * 0.22
                 z: 1; width: d; height: d; radius: d / 2; color: "black"
-                x: bed.x + (index % 2 ? bed.width - d : 0); y: bed.y + (index > 1 ? bed.height - d : 0)
+                readonly property real out: board.inset + board.cell * 0.045        // as far out as the frame
+                x: bed.x - out + (index % 2 ? bed.width + 2 * out - d : 0); y: bed.y - out + (index > 1 ? bed.height + 2 * out - d : 0)
                 Rectangle { anchors { fill: parent; margins: bed.line } radius: width / 2; color: Look.ROSE
                     Rectangle { width: parent.width * 0.34; height: width; radius: width / 2; x: parent.width * 0.18; y: x; color: "white" } }
             }

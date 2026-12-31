@@ -5,7 +5,7 @@ import "Game.js" as Game
 import "People.js" as People
 
 // Everything on disk, in <folder> beside the main file:
-//   nudgewick.ini               the people, and who is playing
+//   nudgewick.ini               the people, and who is playing; nudgewick-copy.ini is the same, should the first be damaged
 //   puzzles.ini                 puzzles made before, so they open at once; it can be deleted at any time
 //   players/<id>/record.ini     what one person has solved, and what they opened last
 //   players/<id>/games.ini      their puzzles that are begun and not solved
@@ -25,39 +25,49 @@ QtObject {
     function parsed(text) { try { const o = JSON.parse(text); return o && typeof o === "object" && !Array.isArray(o) ? o : {} } catch (e) { return {} } }
 
     function start() {
-        const s = open("nudgewick"), known = People.parse(s.value("people/list", ""), s.value("people/next", 0), s.value("people/active", ""))
-        s.destroy()
-        people = known || People.first()
+        people = peopleIn("nudgewick") || peopleIn("nudgewick-copy") || People.first()
         load()
     }
-    function load() { record = recordOf(people.active); games = parsed(read(mine("games"), "games")) }
+    function peopleIn(what) {
+        const s = open(what), known = People.parse(s.value("people/list", ""), s.value("people/next", 0), s.value("people/active", ""))
+        s.destroy()
+        return known
+    }
+    function load() {
+        const won = parsed(read(mine("games"), "won"))
+        games = parsed(read(mine("games"), "games")); record = recordOf(people.active)
+        const key = People.key(won.tier, won.level), result = People.parseRecord(JSON.stringify({ best: { [key]: won.result } })).best[key]
+        if (result) record = People.withResult(record, won.tier, won.level, result)     // it is there already, unless the app was stopped in between
+    }
     function mine(what) { return "players/" + people.active + "/" + what }
     function recordOf(id) { return People.parseRecord(read("players/" + id + "/record", "record")) }
 
     // ---- people
-    function setPeople(p) { people = p; write("nudgewick", { "people/list": JSON.stringify(p.list), "people/next": p.next, "people/active": p.active }) }
+    function setPeople(p) {
+        people = p
+        for (const what of ["nudgewick", "nudgewick-copy"]) write(what, { "people/list": JSON.stringify(p.list), "people/next": p.next, "people/active": p.active })
+    }
     function select(id) { if (id !== people.active) { setPeople(People.select(people, id)); load() } }
-    function add(name) { setPeople(People.add(people, name, id => read("players/" + id + "/record", "record") !== "")); load(); saveRecord(record) }
+    function add(name) { setPeople(People.add(people, name, id => read("players/" + id + "/record", "record") !== "" || read("players/" + id + "/games", "games") !== "")); load(); saveRecord(record) }
     function rename(id, name) { setPeople(People.rename(people, id, name)) }
 
     // ---- what is solved
     function saveRecord(r) { record = r; write(mine("record"), { record: People.recordText(r) }) }
     function opened(tier, level) { saveRecord(People.withLast(record, tier, level)) }
-    function finished(tier, level, moves, stars, hints) { saveRecord(People.withResult(record, tier, level, [moves, stars, hints])) }
-    // Everybody's best for one puzzle, the best first: [{ id, name, best }].
-    function table(tier, level) {
-        return people.list.map(p => ({ id: p.id, name: p.name, best: People.best(p.id === people.active ? record : recordOf(p.id), tier, level) }))
-            .filter(p => p.best).sort((a, b) => People.better(a.best, b.best) ? -1 : People.better(b.best, a.best) ? 1 : 0)
+    // The end of the game and the result go to disk in one piece, and only then the result to the record.
+    function finished(puzzle, moves, stars, hints) {
+        const all = Object.assign({}, games), result = [moves, stars, hints]
+        delete all[People.key(puzzle.tier, puzzle.level)]; games = all
+        write(mine("games"), { games: JSON.stringify(all), won: JSON.stringify({ tier: puzzle.tier, level: puzzle.level, result: result }) })
+        saveRecord(People.withResult(record, puzzle.tier, puzzle.level, result))
     }
 
     // ---- puzzles that are begun: { "3-12": the game as text }, the latest last
     property var games: ({})
-    readonly property int most: 40
     function game(puzzle) { return Game.parse(puzzle, games[People.key(puzzle.tier, puzzle.level)] || "") }
     function saveGame(puzzle, state) {
         const key = People.key(puzzle.tier, puzzle.level), all = {}
-        const keys = Object.keys(games).filter(k => k !== key).slice(-most + 1)
-        for (const k of keys) all[k] = games[k]
+        for (const k in games) if (k !== key) all[k] = games[k]
         if (state && (state.before || !Game.untouched(state))) all[key] = Game.text(state)
         else if (!(key in games)) return
         games = all; write(mine("games"), { games: JSON.stringify(all) })
@@ -68,12 +78,12 @@ QtObject {
     function made(tier, level) {
         if (!shelf) shelf = read("puzzles", "edition") === String(Engine.EDITION) ? parsed(read("puzzles", "puzzles")) : {}
         const text = shelf[People.key(tier, level)]
-        return text ? Engine.parse(tier, level, text) : null
+        return text ? Engine.unsealed(tier, level, text) : null
     }
     function keep(puzzle) {
         const all = {}
         for (const k of Object.keys(shelf).slice(-299)) all[k] = shelf[k]
-        all[People.key(puzzle.tier, puzzle.level)] = Engine.text(puzzle); shelf = all
+        all[People.key(puzzle.tier, puzzle.level)] = Engine.sealed(puzzle.tier, puzzle.level, Engine.text(puzzle)); shelf = all
         write("puzzles", { edition: Engine.EDITION, puzzles: JSON.stringify(all) })
     }
 }

@@ -1,14 +1,18 @@
-Nudgewick is a sliding-block puzzle for the reMarkable Paper Pro. Everybody in the village is asleep, except Wick, the big red one.
-Nudge the sleepy neighbors aside and bring Wick to bed.
+Safer saves and a bed you cannot miss. The puzzles are the same as in 1.0.0, and so are your games: just install over it.
 
-- Five difficulties, from a hut to a crooked tower, with 999,999 puzzles in each. The tablet makes them; the same number is the same puzzle for everyone.
-- Tap or swipe. Hints, undo, and stars for a short way home.
-- A house for everybody who plays, with their own stars and unfinished puzzles.
+**Fixed**
+- Unfinished puzzles are never thrown away. Before, only the latest 40 of each player were kept.
+- A new player can no longer end up with somebody else's unfinished puzzles after a file was damaged, and the list of players has a backup.
+- A win is safe even if the tablet stops at that very moment.
+- A damaged puzzle file is noticed, and the puzzle is made again.
+- A solved puzzle you are playing again is offered again on the first screen.
+- The street of houses keeps its place when the window changes size, and ends properly at number 999,999.
 
-**You need** a Paper Pro with developer mode, xovi, qt-resource-rebuilder and AppLoad.
+**Better**
+- The bed has a frame that shows over the sleeping neighbors, so you always see where Wick wants to go.
+- The help shows one real little puzzle from start to end, and says what three stars take.
 
-**Install** the ZIP by hand, or the APK with Vellum (a local package, not an Android app); one of them, not both. The
-[README](https://github.com/predmore/nudgewick#install) tells how. `SHA256SUMS` has the checksums.
+**You need** a Paper Pro with developer mode, xovi, qt-resource-rebuilder and AppLoad. **Install** the ZIP by hand, or the APK with Vellum (a local
+package, not an Android app); one of them, not both. The [README](https://github.com/predmore/nudgewick#install) tells how.
 
-**Not yet tried on a real tablet.** It is tested on a computer in the tablet's size. How the panel shows a move, and how fast the hardest
-puzzles are made there, is still to be seen. Reports are welcome.
+**Not yet tried on a real tablet.** Reports are welcome.

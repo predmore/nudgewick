@@ -9,16 +9,18 @@ import "People.js" as People
 Page {
     id: page
     objectName: "levels"
-    property var view                   // { tier, page }: the page stays when coming back; -1 is the one with the next puzzle
+    property var view                   // { tier, level }: a level that is in sight, also when coming back; 0 for the next puzzle
     readonly property int tier: view.tier
     readonly property int next: People.nextOpen(store.record, tier, 1).level
-    property int at: 0
+    property int sight: 1               // this level stays in sight when the window changes and a page holds more or fewer
+    readonly property int at: Math.floor((sight - 1) / per)
     signal play(int tier, int level)
     signal jump
 
     title: Engine.tier(tier).name
-    Component.onCompleted: turn(view.page >= 0 ? view.page : Math.floor((store.record.last.tier === tier ? People.offered(store.record).level - 1 : next - 1) / per))
-    function turn(n) { at = Math.max(0, Math.min(n, Math.floor((People.HIGHEST - 1) / per))); view.page = at }
+    Component.onCompleted: look(view.level || (store.record.last.tier === tier ? People.offered(store.record, store.games).level : next))
+    function look(level) { sight = Math.max(1, Math.min(level, People.HIGHEST)); view.level = sight }
+    function turn(n) { look(n * per + 1) }
 
     readonly property real gap: 22 * u
     readonly property int columns: Math.max(3, Math.min(8, Math.floor((width - 2 * ui.margin + gap) / (260 * u))))
@@ -101,6 +103,6 @@ Page {
     Meadow { u: page.u; width: page.width; height: page.height; edge: page.edge }
     Btn { objectName: "jump"; u: page.u; text: "Find"; display: true; width: (page.tight ? 170 : 210) * page.u; height: 84 * page.u; post: page.post; x: page.ui.margin; y: page.footY; onClicked: page.jump() }
     Btn { objectName: "earlier"; u: page.u; point: -1; width: later.width; height: 84 * page.u; post: page.post; x: later.x - width - 30 * page.u; y: page.footY; visible: page.at > 0; onClicked: page.turn(page.at - 1) }
-    Btn { id: later; objectName: "later"; u: page.u; point: 1; width: (page.tight ? 130 : 150) * page.u; height: 84 * page.u; post: page.post; x: page.end - width; y: page.footY; onClicked: page.turn(page.at + 1) }
+    Btn { id: later; objectName: "later"; visible: (page.at + 1) * page.per < People.HIGHEST; u: page.u; point: 1; width: (page.tight ? 130 : 150) * page.u; height: 84 * page.u; post: page.post; x: page.end - width; y: page.footY; onClicked: page.turn(page.at + 1) }
     clear: [].concat(Array.from({ length: rows }, (_, r) => Qt.rect(0, ui.header + 30 * u + r * (tall + gap), width, tall)))
 }
