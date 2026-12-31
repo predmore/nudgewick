@@ -36,11 +36,17 @@ function slide(state, index, to) {
 }
 // Back to the start. Undo brings the game before back, as long as nothing has moved.
 function again(puzzle, state) {
-    var s = fresh(puzzle), before = state.undo.length || !state.before ? { at: state.at, undo: state.undo, hints: state.hints } : back(state)
+    var s = fresh(puzzle), before = state.undo.length || !state.before ? copy(state) : back(state)
     if (!untouched(before)) s.before = before
     return s
 }
-function back(state) { return { at: state.before.at, undo: state.before.undo, hints: state.before.hints + state.hints } }
+// Without the game before; with the hint that is not followed yet.
+function copy(state) {
+    var s = { at: state.at, undo: state.undo, hints: state.hints }
+    if (state.hint) s.hint = state.hint
+    return s
+}
+function back(state) { var s = copy(state.before); s.hints += state.hints; return s }
 function undo(state) {
     if (!state.undo.length) return state.before ? back(state) : state
     var s = state.undo[state.undo.length - 1]
@@ -112,14 +118,17 @@ function twoStars(par) { return Math.floor(par * 1.5) }
 // ---- A game as text, to go on later. Anything that is not a game of this puzzle gives a new one.
 function text(state) {
     var before = state.before
-    return JSON.stringify({ undo: state.undo, hints: state.hints, hint: state.hint, before: before ? { undo: before.undo, hints: before.hints } : undefined })
+    return JSON.stringify({ undo: state.undo, hints: state.hints, hint: state.hint, before: before ? { undo: before.undo, hints: before.hints, hint: before.hint } : undefined })
 }
 function parse(puzzle, s) {
     var o = null
     try { o = JSON.parse(s) } catch (e) { }
-    var state = replayed(puzzle, o), before = o && o.before && !state.undo.length ? replayed(puzzle, o.before) : null
+    var state = restored(puzzle, o), before = o && o.before && !state.undo.length ? restored(puzzle, o.before) : null
     if (before && !untouched(before)) state.before = before
-    var hint = o && state.hints ? o.hint : null
+    return state
+}
+function restored(puzzle, o) {
+    var state = replayed(puzzle, o), hint = state.hints ? o.hint : null
     if (hint && hint.index in puzzle.pieces && reach(puzzle, state, hint.index).indexOf(hint.to) >= 0) state.hint = { index: hint.index, to: hint.to }
     return state
 }

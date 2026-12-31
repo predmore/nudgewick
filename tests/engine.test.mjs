@@ -117,10 +117,14 @@ if (tiers.some(t => t.id === 1)) {
   test('the puzzle in the help can be done, in the way it shows', () => {
     const help = fs.readFileSync(new URL('../ui/HelpPage.qml', import.meta.url), 'utf8'), texts = [...help.matchAll(/puzzle: "([^"]+)", at: \[([\d, ]+)\]/g)]
     assert.equal(texts.length, 3); assert.equal(new Set(texts.map(t => t[1])).size, 1)
-    const p = Engine.parse(1, 1, texts[0][1]), s = new Engine.Solver(p, p.pieces), at = p.pieces.map(q => q.at)
+    // It starts as the puzzle does; one tap makes the second scene, where one more really goes farther; and the end is a win.
+    const Game = load('Game.js', { Engine }), p = Engine.parse(1, 1, texts[0][1]), s = new Engine.Solver(p, p.pieces), scenes = texts.map(t => t[2].split(',').map(Number))
     while (!s.work(100)) { }
-    assert.equal(s.path.length, p.par); assert.equal(p.par, 2)
-    texts.forEach((t, n) => { if (n) at[s.path[n - 1].index] = s.path[n - 1].to; assert.deepEqual(t[2].split(',').map(Number), at) })
+    assert.equal(s.path.length, p.par); assert.deepEqual(scenes[0], p.pieces.map(q => q.at))
+    let game = Game.fresh(p); game = Game.slide(game, 1, Game.tapped(p, game, 1))
+    assert.deepEqual([...game.at], scenes[1]); assert.ok(Game.further(p, game))
+    game = Game.slide(game, 1, Game.tapped(p, game, 1)); game = Game.slide(game, 2, scenes[2][2]); game = Game.slide(game, 0, Game.stroked(p, game, 0, 1, 0))
+    assert.deepEqual([...game.at], scenes[2]); assert.ok(Game.solved(p, game)); assert.equal(Game.moves(game), p.par)
   })
   test('what is not a puzzle is refused', () => {
     for (const s of ['', 'x', '4x5 13 24', '9x9 0 1 B0', '4x4 0 1 S0', '4x4 0 1 B0B2', '4x4 0 1 B0S1', '4x4 3 1 B0', '4x4 99 1 B0', '4x4 0 1 B3', '4x4 5 1 B0X5', null, undefined]) assert.equal(Engine.parse(1, 1, s), null, String(s))

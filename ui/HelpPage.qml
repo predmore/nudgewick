@@ -10,9 +10,9 @@ Page {
     title: "How to play"
     readonly property bool wide: ui.wide
     readonly property var parts: [
-        { text: "Tap blocks aside and bring Wick to bed.", puzzle: "4x3 2 2 B0S2S8S9S11", at: [0, 2, 8, 9, 11], undo: [] },
-        { text: "Tap again to go farther, or swipe.", puzzle: "4x3 2 2 B0S2S8S9S11", at: [0, 10, 8, 9, 11], undo: [[1, 2, 10]] },
-        { text: "Fewest moves, no hints: three stars.", puzzle: "4x3 2 2 B0S2S8S9S11", at: [2, 10, 8, 9, 11], undo: [], stars: true }]
+        { text: "Tap blocks aside and bring Wick to bed.", puzzle: "4x3 2 3 B0S2S3S8S9", at: [0, 2, 3, 8, 9], undo: [] },
+        { text: "Tap again to go farther, or swipe.", puzzle: "4x3 2 3 B0S2S3S8S9", at: [0, 6, 3, 8, 9], undo: [[1, 2, 6]] },
+        { text: "Fewest moves, no hints: three stars.", puzzle: "4x3 2 3 B0S2S3S8S9", at: [2, 10, 11, 8, 9], undo: [], stars: true }]
     readonly property real one: wide ? (width - 4 * ui.margin) / 3 : width - 2 * ui.margin
     readonly property real words: wide ? Math.min(200 * u, height * 0.2) : 0
     readonly property real tall: wide ? Math.min(height - ui.header - ui.margin, words + one * 1.22 + grass) : (height - ui.header - 20 * u) / 3

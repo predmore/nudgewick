@@ -139,6 +139,7 @@ test('a hint that was taken stays until something moves', () => {
   while (!solver.work(100)) { }
   const h = solver.path[0], s = Game.parse(p, Game.text(Game.hinted(Game.fresh(p), h)))
   assert.deepEqual(plain(s.hint), plain(h)); assert.equal(Game.slide(s, h.index, h.to).hint, undefined); assert.equal(Game.again(p, s).hint, undefined)
+  assert.deepEqual(plain(Game.undo(Game.parse(p, Game.text(Game.again(p, s))))), plain(s), 'also behind Start over')
   assert.equal(Game.parse(p, Game.text(s).replace(/"to":\d+/, '"to":99')).hint, undefined)
 })
 test('two damaged lists of people make a whole one', () => {

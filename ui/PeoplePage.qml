@@ -8,7 +8,8 @@ Page {
     id: page
     objectName: "people"
     title: "Who is playing?"
-    property int at: 0
+    property int sight: 0               // this person of the list stays in sight when the window changes; first the one who plays
+    readonly property int at: Math.floor(sight / per)
     signal chosen
     signal typeName(string id)          // "" for a new person
     readonly property var list: store.people.list
@@ -35,8 +36,7 @@ Page {
     moonSize: list.length === 1 ? Math.min(300 * u, (rowsTop - ui.header) * 0.5) : Math.min(150 * u, ui.header * 1.05, titleEnd - titleRight - 50 * u)
     moonX: list.length === 1 ? width - moonSize - 2 * ui.margin : titleEnd - moonSize - 24 * u
     moonY: list.length === 1 ? ui.header + 20 * u : 8 * u
-    Component.onCompleted: at = Math.floor(list.findIndex(p => p.id === store.people.active) / per)
-    onPagesChanged: at = Math.min(at, pages - 1)
+    Component.onCompleted: sight = Math.max(0, list.findIndex(p => p.id === store.people.active))
 
     Meadow { u: page.u; width: page.width; height: page.height; edge: page.edge; keep: [[0, page.width]] }
 
@@ -124,6 +124,6 @@ Page {
     }
     function choose(id) { store.select(id); chosen() }
 
-    Btn { id: earlier; objectName: "earlier"; visible: page.pages > 1; u: page.u; point: -1; width: 130 * page.u; height: page.signH; x: later.x - width - 20 * page.u; y: later.y; hang: page.titleRight < x - 10 * page.u ? y : 0; enabled: page.at > 0; onClicked: page.at-- }
-    Btn { id: later; objectName: "later"; visible: page.pages > 1; u: page.u; point: 1; width: 130 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.ui.header + 10 * page.u; hang: page.titleRight < earlier.x - 10 * page.u ? y : 0; enabled: page.at < page.pages - 1; onClicked: page.at++ }      // no rope across the title
+    Btn { id: earlier; objectName: "earlier"; visible: page.pages > 1; u: page.u; point: -1; width: 130 * page.u; height: page.signH; x: later.x - width - 20 * page.u; y: later.y; hang: page.titleRight < x - 10 * page.u ? y : 0; enabled: page.at > 0; onClicked: page.sight = (page.at - 1) * page.per }
+    Btn { id: later; objectName: "later"; visible: page.pages > 1; u: page.u; point: 1; width: 130 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.ui.header + 10 * page.u; hang: page.titleRight < earlier.x - 10 * page.u ? y : 0; enabled: page.at < page.pages - 1; onClicked: page.sight = (page.at + 1) * page.per }      // no rope across the title
 }

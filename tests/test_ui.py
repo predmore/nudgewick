@@ -363,6 +363,14 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
     def test_wander_2(self): self.wander(2)
     def test_wander_3(self): self.wander(3)
 
+    def test_who_plays_stays_in_sight(self):
+        a = self.start()
+        for name in ("Ada", "Bea", "Cy", "Dee", "Eli", "Gil"): self.add(name)
+        self.go({"screen": "people"})
+        for size in ((1620, 2160), (540, 720), (2160, 1620), (400, 533)):
+            a.view.resize(*size); a.settle(); self.assertTrue(a.has("person-p7"), size)
+        a.press("earlier"); self.assertFalse(a.has("person-p7")); a.press("later"); self.assertTrue(a.has("person-p7"))
+
     def test_nobody_gets_the_files_of_another(self):
         """The list of people is damaged: its copy knows them. Both are, and a record too: a new person still starts empty."""
         a = self.start(); self.add("Ada"); self.play(1, 1); self.hint(); a.close(); self.app = None
