@@ -19,6 +19,8 @@ Page {
     property bool won: false
     readonly property int moves: game ? Game.moves(game) : 0
     readonly property int stars: won ? Game.stars(moves, puzzle.par, game.hints) : 0
+    property bool tried: false          // a block was sent on, so nobody needs to be told
+    readonly property bool further: game !== null && Game.further(puzzle, game)       // the block in hand has another place to go than back
     readonly property bool learning: !won && People.sum(store.record, 0).solved === 0       // the first puzzle of all
     signal help
     signal levels
@@ -38,6 +40,7 @@ Page {
         if (won) return
         shop.drop()
         if (to < 0) { cross = index; return }       // a hint stays until the next move: it has been paid for
+        if (index === Game.hand(game)) tried = true
         game = Game.slide(game, index, to); hint = null; cross = -1
         settle()
     }
@@ -178,7 +181,7 @@ Page {
         id: teach
         objectName: "teach"
         visible: page.learning && page.puzzle !== null; u: page.u; size: 42; display: true; color: "white"
-        text: page.moves === 0 ? "Tap a block to slide it" : "Bring Wick to bed"
+        text: page.moves === 0 ? "Tap blocks aside and bring Wick to the pink bed" : page.further && !page.tried ? "Tap it again to go farther" : "Bring Wick to the pink bed"
         x: page.start; width: page.span - (page.wide ? 0 : page.end); y: page.above; height: page.teachH
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: page.wide ? Text.AlignTop : Text.AlignVCenter
         wrapMode: Text.WordWrap; fontSizeMode: Text.Fit; lineHeight: 1.1

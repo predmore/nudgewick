@@ -43,6 +43,15 @@ function add(people, text, taken) {
 function rename(people, id, text) {
     return { list: people.list.map(function (p) { return p.id === id ? { id: id, name: cleanName(text) } : p }), next: people.next, active: people.active }
 }
+// Two copies of the list as one, `a` before `b`: whoever is in either is there. Nobody can be removed in the app, so someone
+// missing in one of them was lost by damage.
+function merged(a, b) {
+    if (!a || !b) return a || b
+    var lost = b.list.filter(function (p) { return !person(a, p.id) })
+    if (!lost.length) return a
+    var list = a.list.concat(lost).sort(function (p, q) { return number(p.id) - number(q.id) })
+    return { list: list, next: Math.max(a.next, b.next), active: person(a, b.active) ? a.active : b.active }
+}
 function select(people, id) { return person(people, id) ? { list: people.list, next: people.next, active: id } : people }
 
 // ---- What one person has done: { best: { "3-12": [moves, stars, hints] }, last: { tier, level } }. "3-12" is Hard 12.

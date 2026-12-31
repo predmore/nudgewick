@@ -48,7 +48,7 @@ Page {
         x: page.wallX + (page.wall - width) / 2; y: page.frontY - (page.wide ? height - page.line : page.wall * 0.575)
         sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
         Label {
-            objectName: "typed"; u: page.u; display: true; text: page.typed ? Look.thousands(page.typed) : "?"; color: page.typed ? "black" : Look.FADED
+            objectName: "typed"; u: page.u; display: true; text: page.typed ? Look.thousands(page.typed) : "?"; color: "black"
             size: (page.wide ? parent.height * 0.5 : page.wall * 0.2) / page.u; horizontalAlignment: Text.AlignHCenter
             width: parent.width * (page.wide ? 0.4 : 0.44); x: (parent.width - width) / 2
             y: page.wide ? parent.height * 0.38 : parent.height * 0.48; height: page.wide ? parent.height * 0.55 : parent.height * 0.36

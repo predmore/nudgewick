@@ -68,7 +68,11 @@ test('Start over can be undone, also after a break, until something moves', () =
   assert.deepEqual(plain(Game.undo(Game.again(p, over))), plain(s), 'twice is as good as once')
   const moved = Game.slide(over, solver.path[0].index, solver.path[0].to)
   assert.ok(Game.untouched(Game.undo(moved))); assert.equal(Game.undo(moved).before, undefined)
-  assert.equal(Game.hinted(over).before, undefined); assert.equal(Game.again(p, Game.fresh(p)).before, undefined)
+  assert.equal(Game.again(p, Game.fresh(p)).before, undefined)
+  const peeked = Game.parse(p, Game.text(Game.hinted(over)))
+  assert.deepEqual(at(Game.undo(peeked)), at(s), 'a hint does not lose it'); assert.equal(Game.undo(peeked).hints, s.hints + 1, 'but it counts')
+  const twice = Game.again(p, peeked)
+  assert.ok(Game.untouched(twice)); assert.deepEqual(at(Game.undo(twice)), at(s)); assert.equal(Game.undo(twice).hints, s.hints + 1)
   assert.deepEqual(plain(Game.parse(p, '{"undo":[],"hints":0,"before":{"undo":[[0,0,99]]}}')), plain(Game.fresh(p)))
 })
 test('stars', () => {
@@ -111,6 +115,20 @@ test('people: names, numbers and broken lists', () => {
   assert.deepEqual(plain(People.parse(JSON.stringify(p.list), p.next, p.active)), plain(p))
   assert.equal(People.parse('{', 1, 'p1'), null); assert.equal(People.parse('[{"id":"../x"}]', 1, 'p1'), null)
   assert.deepEqual(plain(People.parse('[{"id":"p7","name":""},{"id":"p7"},5]', 2, 'p9')), { list: [{ id: 'p7', name: 'Player 7' }], next: 8, active: 'p7' })
+})
+test('whether a block can go farther', () => {
+  const s = Game.fresh(open)
+  assert.equal(Game.further(open, s), false); assert.equal(Game.further(open, Game.slide(s, 1, 2)), true)
+  const p = Engine.parse(1, 1, '3x3 0 1 B0X2X5X6S7'), one = Game.slide(Game.fresh(p), 1, 8)
+  assert.equal(Game.further(p, one), false, 'only back')
+})
+test('two damaged lists of people make a whole one', () => {
+  const all = { list: [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }, { id: 'p3', name: 'C' }], next: 4, active: 'p2' }
+  const some = People.parse('[{"id":"p1","name":"A"},{"id":"q2","name":"B"},{"id":"p3","name":"C"}]', 4, 'p2')
+  assert.equal(some.list.length, 2)
+  assert.deepEqual(plain(People.merged(some, all)), all); assert.deepEqual(plain(People.merged(all, some)), all)
+  assert.equal(People.merged(null, all), all); assert.equal(People.merged(all, null), all); assert.equal(People.merged(null, null), null)
+  const renamed = People.rename(all, 'p1', 'Z'); assert.equal(People.merged(renamed, all), renamed)
 })
 test('a difficulty goes on where it was left, and the last puzzle is the last', () => {
   const solved = People.withResult(People.withLast(People.freshRecord(), 1, 999999), 1, 999999, [9, 1, 0])

@@ -59,7 +59,12 @@ class UiTest(unittest.TestCase):
         a = self.start()
         self.assertEqual(a.text("offer"), "Easy 1")
         a.press("continue")
-        self.assertIn("Tap a block", a.text("teach"))
+        self.assertIn("Tap blocks aside", a.text("teach"))
+        block = next(i for i, q in enumerate(a.puzzle()["pieces"]) if int(q["kind"]) == 3)
+        a.press(f"block-{block}"); self.assertEqual(self.moves(), 1)
+        self.assertEqual(a.text("teach"), "Tap it again to go farther" if self.page("further") else "Bring Wick to the pink bed")
+        a.press(f"block-{block}"); self.assertNotIn("again", a.text("teach"), "once is enough")
+        while self.moves(): a.press("undo")
         par = int(a.puzzle()["par"])
         self.assertEqual(self.solve(), par)
         self.assertEqual(self.moves(), par)
@@ -283,6 +288,18 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         a = self.start(); self.add("Ada"); a.close(); self.app = None
         (self.folder / "nudgewick-copy.ini").unlink(); a = self.start()
         self.assertTrue((self.folder / "nudgewick-copy.ini").exists()); self.assertEqual(a.text("name"), "Ada")
+
+    def test_start_over_and_a_hint(self):
+        """A hint after Start over does not lose the game before, not even after a break."""
+        a = self.start(); self.play(5, 1); self.hint(); self.hint(); at = list(a.game()["at"])
+        a.press("restart"); a.press("hint"); self.assertTrue(a.has("undo"))
+        a = self.start(); self.play(5, 1); a.press("undo"); self.assertEqual(list(a.game()["at"]), at); self.assertEqual(self.moves(), 2)
+
+    def test_a_person_lost_in_one_list(self):
+        a = self.start(); self.add("Ada"); a.close(); self.app = None
+        f = self.folder / "nudgewick.ini"; text = f.read_text(); self.assertIn('p2\\"', text); f.write_text(text.replace('p2\\"', 'q2\\"', 1))
+        a = self.start(); self.assertEqual(a.text("name"), "Ada"); self.add("Bob"); self.go({"screen": "people"})
+        for n in (1, 2, 3): self.assertTrue(a.has(f"person-p{n}"), n)
 
     def test_nobody_gets_the_files_of_another(self):
         """The list of people is damaged: its copy knows them. Both are, and a record too: a new person still starts empty."""

@@ -26,8 +26,8 @@ QtObject {
 
     function start() {
         const list = peopleIn("nudgewick"), copy = peopleIn("nudgewick-copy")
-        people = list || copy || People.first()
-        if ((list || copy) && !(list && copy)) setPeople(people)        // one of the two was missing
+        people = People.merged(list, copy) || People.first()
+        if ((list || copy) && JSON.stringify(list) !== JSON.stringify(copy)) setPeople(people)        // one of the two was damaged, or from an older version
         load()
     }
     function peopleIn(what) {
