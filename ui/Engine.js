@@ -25,7 +25,8 @@ var HEIGHT = [1, 2, 1, 2, 3, 1]
 
 // ---- The difficulties. Their `id` is part of the seed: never change it.
 //   boards    [columns, rows, openings, stones], one is picked for each puzzle: the first two levels have the first one,
-//             every three levels another one joins, and after five the first one is left behind
+//             every three levels another one joins, and after five the first one is left behind. So
+//             every difficulty looks like itself from its first puzzle on
 //   moves     the smallest number of moves asked for, [from, to], at the first level and at level `ramp` and later
 //   positions how many positions must be within reach, [from, to]: few make a puzzle that solves itself
 //   wide      how many positions may wait for their neighbors at a time. Where one move leads to ever more others, the big
@@ -38,9 +39,9 @@ var HEIGHT = [1, 2, 1, 2, 3, 1]
 var TIERS = [
     { id: 1, name: "Easy",   ramp: 12, boards: [[4, 4, 3, 0], [4, 5, 3, 2], [5, 4, 3, 2], [5, 5, 3, 4]], moves: [[4, 4], [8, 12]], positions: [20, 1500], wide: 200, long: 0, strides: 2, sample: 5, trip: 2 },
     { id: 2, name: "Medium", ramp: 25, boards: [[4, 5, 3, 2], [4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2]], moves: [[9, 11], [17, 22]], positions: [60, 2500], wide: 160, long: 1, strides: 3, sample: 3, trip: 3 },
-    { id: 3, name: "Hard",   ramp: 30, boards: [[4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2], [4, 6, 2, 2]], moves: [[22, 26], [32, 40]], positions: [150, 2500], wide: 100, long: 1, strides: 4, sample: 2, trip: 2 },
-    { id: 4, name: "Expert", ramp: 30, boards: [[4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [5, 6, 2, 3]], moves: [[38, 44], [48, 58]], positions: [250, 3000], wide: 90, long: 1, strides: 5, sample: 2, trip: 2 },
-    { id: 5, name: "Master", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [4, 6, 2, 2]], moves: [[55, 60], [64, 84]], positions: [400, 4000], wide: 100, long: 1, strides: 6, sample: 2, trip: 2 }
+    { id: 3, name: "Hard",   ramp: 30, boards: [[5, 4, 2, 1], [4, 6, 2, 2], [5, 5, 2, 2], [4, 5, 2, 1]], moves: [[22, 26], [32, 40]], positions: [150, 2500], wide: 100, long: 1, strides: 4, sample: 2, trip: 2 },
+    { id: 4, name: "Expert", ramp: 30, boards: [[5, 5, 2, 2], [4, 6, 2, 1], [5, 4, 2, 1], [5, 6, 2, 3], [5, 5, 2, 2]], moves: [[38, 44], [48, 58]], positions: [250, 3000], wide: 90, long: 1, strides: 5, sample: 2, trip: 2 },
+    { id: 5, name: "Master", ramp: 30, boards: [[4, 6, 2, 1], [5, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 2], [4, 6, 2, 1]], moves: [[55, 60], [64, 84]], positions: [400, 4000], wide: 100, long: 1, strides: 6, sample: 2, trip: 2 }
 ]
 function tier(id) { return TIERS[id - 1] }
 // The range of moves for a level: it rises evenly up to the level `ramp`.
@@ -298,7 +299,7 @@ Maker.prototype.choose = function (home) {
     // Not always the hardest position there is: boards that are much alike should not give the same puzzle.
     var asked = least + roll(Math.min(far, most) - least + 1), starts = [], best = 0
     for (i = 0; i < w.count; i++) {
-        if (d.moves[i] !== asked || d.strides[i] < this.tier.strides || (this.level > 2 && d.forks[i] === 0)) continue
+        if (d.moves[i] !== asked || d.strides[i] < this.tier.strides || d.forks[i] === 0 && (this.level > 2 || this.tier.id > 1)) continue
         var b = w.big(i), trip = Math.abs(b % columns - home % columns) + Math.abs(Math.floor(b / columns) - Math.floor(home / columns))
         if (trip < this.tier.trip) continue
         var joy = 5 * d.strides[i] + 4 * trip + d.forks[i]

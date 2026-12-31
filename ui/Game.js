@@ -1,7 +1,8 @@
 .pragma library
 .import "Engine.js" as Engine
 // The rules of play, without any screen or file. States are plain values and are never changed in place:
-//   { at: [where each block stands], undo: [step], hints: number of hints taken }
+//   { at: [where each block stands], undo: [step], hints: number of hints taken, before: the game before Start over }
+// `before` is only there until something moves.
 // The blocks are those of the puzzle, in its order. A step is [index of the block, from, to].
 // As long as the same block is slid, it is one move, however often it is touched.
 
@@ -32,8 +33,14 @@ function slide(state, index, to) {
     if (hand(state) === index) { from = undo[undo.length - 1][1]; undo = undo.slice(0, -1) }
     return placed(state, index, to, from === to ? undo : undo.concat([[index, from, to]]))
 }
+// Back to the start. Undo brings the game before back, as long as nothing has moved.
+function again(puzzle, state) {
+    var s = fresh(puzzle), before = untouched(state) ? state.before : { at: state.at, undo: state.undo, hints: state.hints }
+    if (before) s.before = before
+    return s
+}
 function undo(state) {
-    if (!state.undo.length) return state
+    if (!state.undo.length) return state.before || state
     var s = state.undo[state.undo.length - 1]
     return placed(state, s[0], s[1], state.undo.slice(0, -1))
 }
@@ -85,10 +92,18 @@ function stars(moves, par, hints) { return moves <= par && !hints ? 3 : moves <=
 function twoStars(par) { return Math.floor(par * 1.5) }
 
 // ---- A game as text, to go on later. Anything that is not a game of this puzzle gives a new one.
-function text(state) { return JSON.stringify({ undo: state.undo, hints: state.hints }) }
+function text(state) {
+    var before = state.before
+    return JSON.stringify({ undo: state.undo, hints: state.hints, before: before ? { undo: before.undo, hints: before.hints } : undefined })
+}
 function parse(puzzle, s) {
     var o = null
     try { o = JSON.parse(s) } catch (e) { }
+    var state = replayed(puzzle, o), before = o && o.before && untouched(state) ? replayed(puzzle, o.before) : null
+    if (before && !untouched(before)) state.before = before
+    return state
+}
+function replayed(puzzle, o) {
     if (!o || !Array.isArray(o.undo)) return fresh(puzzle)
     // Played again from the start, so what is broken cannot get in.
     var state = fresh(puzzle), good = true

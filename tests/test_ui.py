@@ -138,6 +138,8 @@ class UiTest(unittest.TestCase):
         a.press("restart"); self.assertEqual(list(a.game()["at"]), start); self.assertTrue(a.has("undo"), "the way back")
         a.press("undo"); self.assertEqual(list(a.game()["at"]), there); self.assertEqual(self.moves(), 1)
         a = self.start(); self.play(1, 1); self.assertEqual(list(a.game()["at"]), there, "and it was saved again")
+        a.press("restart"); a = self.start(); self.play(1, 1)       # also after leaving in between
+        self.assertEqual(list(a.game()["at"]), start); a.press("undo"); self.assertEqual(list(a.game()["at"]), there)
         a.press("restart"); a.press(f"block-{moved}"); a.press("undo")
         self.assertEqual(list(a.game()["at"]), start); self.assertFalse(a.has("undo"), "after a move, Undo undoes only that")
 

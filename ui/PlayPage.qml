@@ -16,7 +16,6 @@ Page {
     property var game: null
     property var hint: null             // { index, to }, until the next move
     property int cross: -1              // the block that could not move, until the next touch
-    property var before: null           // the game before Start over, while nothing has moved since: Undo brings it back
     property bool won: false
     readonly property int moves: game ? Game.moves(game) : 0
     readonly property int stars: won ? Game.stars(moves, puzzle.par, game.hints) : 0
@@ -39,7 +38,7 @@ Page {
         if (won) return
         shop.drop()
         if (to < 0) { cross = index; return }       // a hint stays until the next move: it has been paid for
-        game = Game.slide(game, index, to); hint = null; cross = -1; before = null
+        game = Game.slide(game, index, to); hint = null; cross = -1
         settle()
     }
     function settle() {
@@ -59,17 +58,16 @@ Page {
     }
     function undo() {
         shop.drop(); hint = null; cross = -1
-        if (!game.undo.length && before) { game = before; before = null; return store.saveGame(puzzle, game) }      // back from Start over
         game = Game.undo(game); settle()
     }
-    // Start over at once; the game before stays at hand for Undo. A won game is not kept: it is done.
-    function restart() { shop.drop(); hint = null; cross = -1; before = won || Game.untouched(game) ? null : game; won = false; game = Game.fresh(puzzle); store.saveGame(puzzle, null) }
+    // Start over at once; Undo brings the game before back. A won game is not kept: it is done.
+    function restart() { shop.drop(); hint = null; cross = -1; game = won ? Game.fresh(puzzle) : Game.again(puzzle, game); won = false; store.saveGame(puzzle, game) }
     function walk(steps) {          // for tools/preview.py: `steps` moves along a shortest way home, all of it with 0, no hint taken
         shop.run(new Engine.Solver(puzzle, Game.pieces(puzzle, game)), s => (s.path || []).slice(0, steps || s.path.length).forEach(m => slide(m.index, m.to)))
     }
     function askHint() {
         if (hint) return slide(hint.index, hint.to)
-        cross = -1; before = null
+        cross = -1
         shop.run(new Engine.Solver(puzzle, Game.pieces(puzzle, game)), s => {
             if (!s.path || !s.path.length) return
             game = Game.hinted(game); store.saveGame(puzzle, game)
@@ -207,7 +205,7 @@ Page {
         Item {
             id: key
             required property var modelData
-            readonly property bool usable: page.puzzle !== null && (modelData.name === "undo" ? page.game.undo.length > 0 || page.before !== null : modelData.name === "restart" ? !Game.untouched(page.game) : modelData.name === "hint" ? !page.shop.busy : true)
+            readonly property bool usable: page.puzzle !== null && (modelData.name === "undo" ? page.game.undo.length > 0 || !!page.game.before : modelData.name === "restart" ? !Game.untouched(page.game) : modelData.name === "hint" ? !page.shop.busy : true)
             Thing {
                 visible: !key.modelData.sign && (key.usable || key.modelData.name === "hint"); objectName: key.modelData.sign ? "" : key.modelData.name; u: page.u; picture: page.thing; room: (page.span - (page.wide ? 0 : page.end) - 2 * page.gap) / 3; enabled: key.usable
                 icon: key.modelData.icon || ""; text: key.modelData.text; x: key.modelData.x + (page.span - (page.wide ? 0 : page.end) - 2 * page.gap) / 6 - width / 2; y: key.modelData.y

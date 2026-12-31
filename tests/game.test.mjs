@@ -58,6 +58,19 @@ test('undo takes whole moves', () => {
   s = Game.undo(s); assert.deepEqual(at(s), [0, 6]); assert.equal(Game.undo(s), s)
   assert.ok(Game.untouched(s), 'back at the start, nothing is begun')
 })
+test('Start over can be undone, also after a break, until something moves', () => {
+  const p = Engine.make(2, 5), solver = new Engine.Solver(p, p.pieces)
+  while (!solver.work(100)) { }
+  let s = Game.hinted(Game.fresh(p))
+  for (const m of solver.path.slice(0, 3)) s = Game.slide(s, m.index, m.to)
+  const over = Game.parse(p, Game.text(Game.again(p, s)))
+  assert.ok(Game.untouched(over)); assert.deepEqual(plain(Game.undo(over)), plain(s))
+  assert.deepEqual(plain(Game.undo(Game.again(p, over))), plain(s), 'twice is as good as once')
+  const moved = Game.slide(over, solver.path[0].index, solver.path[0].to)
+  assert.ok(Game.untouched(Game.undo(moved))); assert.equal(Game.undo(moved).before, undefined)
+  assert.equal(Game.hinted(over).before, undefined); assert.equal(Game.again(p, Game.fresh(p)).before, undefined)
+  assert.deepEqual(plain(Game.parse(p, '{"undo":[],"hints":0,"before":{"undo":[[0,0,99]]}}')), plain(Game.fresh(p)))
+})
 test('stars', () => {
   assert.equal(Game.stars(10, 10, 0), 3); assert.equal(Game.stars(10, 10, 1), 2); assert.equal(Game.stars(15, 10, 0), 2)
   assert.equal(Game.stars(16, 10, 0), 1); assert.equal(Game.stars(4, 3, 0), 2)

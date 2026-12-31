@@ -99,7 +99,7 @@ for (const t of tiers) {
       w.start(p.pieces, p.stones)
       while (w.next < w.count) assert.ok(w.advance())
       const d = w.distances(p.home)
-      assert.ok(w.count >= t.positions[0]); assert.ok(d.strides[0] >= t.strides); assert.ok(level <= 2 || d.forks[0] > 0, 'a single corridor')
+      assert.ok(w.count >= t.positions[0]); assert.ok(d.strides[0] >= t.strides); assert.ok(level <= 2 && t.id === 1 || d.forks[0] > 0, 'a single corridor')
       if (level > 56) homes.add(p.home)
     }
     assert.ok(homes.size > 1, 'home is always in the same place')

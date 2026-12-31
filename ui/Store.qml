@@ -58,7 +58,7 @@ QtObject {
         const key = People.key(puzzle.tier, puzzle.level), all = {}
         const keys = Object.keys(games).filter(k => k !== key).slice(-most + 1)
         for (const k of keys) all[k] = games[k]
-        if (state && !Game.untouched(state)) all[key] = Game.text(state)
+        if (state && (state.before || !Game.untouched(state))) all[key] = Game.text(state)
         else if (!(key in games)) return
         games = all; write(mine("games"), { games: JSON.stringify(all) })
     }
