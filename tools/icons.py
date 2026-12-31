@@ -53,7 +53,8 @@ ICONS = {
     "next": ([line((18, 9), (32, 23), (18, 37))], []),
     "plus": ([line((23, 8), (23, 38)), line((8, 23), (38, 23))], []),
     "help": ([line((14, 15), (14, 3, 33, 3, 33, 15), (33, 23, 23, 22, 23, 30))], [circle(23, 39, 3)]),
-    "grid": ([rounded(6, 6, 14, 14), rounded(26, 6, 14, 14), rounded(6, 26, 14, 14), rounded(26, 26, 14, 14)], []),
+    "street": ([line((3, 40), (3, 24), (10, 16), (17, 24), (17, 40)), line((17, 40), (17, 18), (25, 9), (33, 18), (33, 40)), line((33, 40), (33, 26), (38.5, 20), (44, 26), (44, 40)),
+                line((1, 40), (45, 40)), line((23, 40), (23, 32), (27, 32), (27, 40))], []),
 }
 
 
@@ -83,6 +84,12 @@ def icons():
     p.drawPath(star(23, 25, 20))
     p.end()
     image.save(str(ROOT / "ui/icons/star-dark.png"))
+    image, p = canvas(276, 46)
+    p.setPen(QPen(QColor("#ffff00"), 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.setBrush(QColor("#ffff00"))
+    p.drawPath(star(23, 25, 20))
+    p.end()
+    image.save(str(ROOT / "ui/icons/star-night.png"))
     pictures()
 
 
@@ -140,7 +147,7 @@ def foot(x, y, k=1.0):
     path.addEllipse(QPointF(x, y), 4.4 * k, 2.8 * k)
     for dx, dy, r in ((-5.4, -2.6, 1.1), (-6.1, 0, 1.15), (-5.6, 2.4, 1.0), (-4.1, 4.1, 0.85)):
         path.addEllipse(QPointF(x + dx * k, y + dy * k), r * k, r * k)
-    t = QTransform().translate(x, y).rotate(-95).translate(-x, -y)
+    t = QTransform().translate(x, y).rotate(-35).translate(-x, -y)
     return t.map(path)
 
 
@@ -157,11 +164,12 @@ def band(p, path, fill, ink, width):
         p.setPen(QPen(QColor(color), w, Qt.SolidLine, Qt.FlatCap, Qt.RoundJoin)); p.setBrush(Qt.NoBrush); p.drawPath(path)
 
 
-def steps(p, ink):              # undo: footprints coming back down a winding path
-    band(p, line((26, 47), (30, 38, 12, 34, 13, 26), (14, 18, 30, 19, 28, 10)), SAND, ink, 11)
-    shape(p, foot(23, 38.5, 0.82).translated(0, 0), ink, None)
-    shape(p, foot(16, 28, 0.72), ink, None)
-    shape(p, foot(25, 17, 0.62), ink, None)
+def steps(p, ink):              # undo: a short path that curves back to the left, ending in an arrowhead; two footprints on it
+    band(p, line((36, 46), (40, 32, 34, 22, 20, 22), (14, 22)), SAND, ink, 13)
+    head = line((15.5, 11.5), (3, 22), (15.5, 32.5)); head.closeSubpath()
+    shape(p, head, SAND, ink, 2.2)
+    shape(p, foot(36.5, 36, 1.25), ink, None)
+    shape(p, foot(24, 21.5, 1.15), ink, None)
 
 
 def hill(p, ink):               # harder: up the hill
@@ -189,8 +197,11 @@ def sparkle(p, ink):            # a star in the sky, only to look at
     shape(p, path, YELLOW, None)
 
 
-def tuft(p, ink):               # grass at the edge of the meadow
-    shape(p, line((4, 46), (8, 30), (13, 41), (19, 22), (24, 40), (30, 28), (34, 42), (40, 33), (42, 46), (4, 46)), GREEN, ink, 2.2)
+def tuft(p, ink):               # grass at the edge of the meadow: green blades, lined only where they are blades
+    blades = line((4, 46), (8, 30), (13, 41), (19, 22), (24, 40), (30, 28), (34, 42), (40, 33), (42, 46))
+    solid = QPainterPath(blades); solid.closeSubpath()
+    shape(p, solid, GREEN, None)
+    shape(p, blades, None, ink, 2.2)
 
 
 # name: (drawing, with a white rim, variants)
@@ -214,13 +225,16 @@ def pictures():
 
 # ---- Roofs over the board, one for each difficulty and board width. In cells: the board is `columns` + 0.17 wide, the roof
 # stands out 0.22 on each side and is 0.85 high (ui/Board.qml uses the same numbers).
-TIERS = ["#00be00", "#009aff", "#ffff00", "#ff7600", "#ff0000"]
+TIERS = ["#a1ffcb", "#009aff", "#ffff00", "#ff7600", "#ff0000"]      # Easy in mint, to stand out on the meadow
 
 
 def roofs():
+    """Wide roofs: over the board, one for each difficulty and width; and over a person's house, in each person's color
+    (roof-<color>.png, as wide as a board of five)."""
     k = 120                                     # pixels to a cell
-    for tier, color in enumerate(TIERS, 1):
-        for columns in (4, 5):
+    people = ["#ff7600", "#009aff", "#ff8dd6", "#00be00", "#ffff00", "#992aff", "#a1ffcb", "#ff0000", "#ffd473", "#0057ff"]
+    for tier, color in list(enumerate(TIERS, 1)) + [(c[1:], c) for c in people]:
+        for columns in ((4, 5) if isinstance(tier, int) else (5,)):
             w, h = columns + 0.17 + 0.44, 0.85
             image = QImage(round(w * k), round(h * k), QImage.Format_ARGB32_Premultiplied)
             image.fill(Qt.transparent)
@@ -230,14 +244,15 @@ def roofs():
             for pen, fill in ((QPen(Qt.white, 0.13, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), Qt.white), (QPen(Qt.black, 0.07, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), QColor(color))):
                 p.setPen(pen); p.setBrush(fill)          # first a white rim, to be seen against the night
                 p.drawRoundedRect(QRectF(w * 0.7, 0.08, 0.34, 0.6), 0.06, 0.06)          # the chimney, behind
-                p.drawPath(line((0.06, h - 0.03), (w / 2, 0.1), (w - 0.06, h - 0.03), (0.06, h - 0.03)))
+                gable = line((0.08, h - 0.08), (w / 2, 0.1), (w - 0.08, h - 0.08)); gable.closeSubpath()
+                p.drawPath(gable)
             p.setBrush(QColor("#ffff00"))                                               # a light in the attic
             p.drawEllipse(QPointF(w / 2, h * 0.58), 0.17, 0.17)
             p.setPen(QPen(Qt.black, 0.035))
             p.drawLine(QPointF(w / 2, h * 0.58 - 0.17), QPointF(w / 2, h * 0.58 + 0.17))
             p.drawLine(QPointF(w / 2 - 0.17, h * 0.58), QPointF(w / 2 + 0.17, h * 0.58))
             p.end()
-            image.save(str(ROOT / f"ui/icons/roof-{tier}-{columns}.png"))
+            image.save(str(ROOT / (f"ui/icons/roof-{tier}-{columns}.png" if isinstance(tier, int) else f"ui/icons/roof-{tier}.png")))
 
 
 def gables():
@@ -253,7 +268,8 @@ def gables():
         for pen, fill in ((QPen(Qt.white, 0.07, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), Qt.white), (QPen(Qt.black, 0.035, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), QColor(color))):
             p.setPen(pen); p.setBrush(fill)
             p.drawRoundedRect(QRectF(0.78, 0.05, 0.15, 0.4), 0.03, 0.03)
-            p.drawPath(line((0.04, 0.59), (0.6, 0.05), (1.16, 0.59), (0.04, 0.59)))
+            gable = line((0.045, 0.575), (0.6, 0.05), (1.155, 0.575)); gable.closeSubpath()
+            p.drawPath(gable)
         p.end()
         image.save(str(ROOT / f"ui/icons/gable-{color[1:]}.png"))
 

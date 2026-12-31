@@ -2,7 +2,7 @@ import QtQuick
 import "Look.js" as Look
 
 // Everything one can tap is a thing of the village with a black lip below, like the blocks of the game: a wooden plank, a
-// signpost that points (`point`, on a `post` into the ground), or a key. A white rim keeps it seen against the night. Black
+// signpost that points (`point`, on a `post` into the ground), a sign that hangs on ropes (`hang`), or a key. A white rim keeps it seen against the night. Black
 // while pressed; flat, with gray words, while it cannot be used. The finger's target is larger than the face: `reach`.
 Item {
     id: b
@@ -17,6 +17,7 @@ Item {
     property real reach: 8 * u
     property int point: 0               // a signpost: -1 points left, 1 right
     property real post: 0               // the post of a signpost, below it
+    property real hang: 0               // a sign that hangs on two ropes this long, from the top edge
     property bool held: false           // pressed through something else, as a house through its name sign
     readonly property bool down: (area.pressed || held) && enabled
     readonly property real line: Math.max(2, Math.round(4 * u))
@@ -32,7 +33,12 @@ Item {
 
     height: 92 * u
 
-    // From back to front: the white rim, the black of contour and lip, the face. A post and a point are drawn the same way.
+    Repeater {          // the ropes of a hanging sign
+        model: b.hang > 0 ? [0.2, 0.8] : []
+        Rectangle { required property real modelData; color: Look.SAND; width: Math.max(3, 6 * b.u); x: b.start + b.body * modelData - width / 2; y: -b.hang; height: b.hang + b.line }
+    }
+    // From back to front: the white rim, the black of contour and lip, the face. A post and a point are drawn the same way;
+    // where the point joins, the plank is square, so no notch shows.
     Repeater {
         model: [["white", b.rim], ["black", 0]]
         Item {
@@ -43,6 +49,10 @@ Item {
                 width: Math.max(8, 22 * b.u) + 2 * parent.out; x: b.start + (b.body - width) / 2; y: b.height - b.line; height: b.post + b.line + parent.out
             }
             Rectangle { objectName: parent.out ? "" : "face"; x: b.start - parent.out; y: -parent.out; width: b.body + 2 * parent.out; height: b.height + 2 * parent.out; radius: b.round + parent.out; color: parent.modelData[0] }
+            Rectangle {
+                visible: b.point !== 0; color: parent.modelData[0]
+                x: b.point < 0 ? b.start - parent.out : b.start + b.body - b.round; width: b.round + parent.out; y: -parent.out; height: b.height + 2 * parent.out
+            }
             Rectangle {     // the point: a square on its corner, half outside the plank
                 visible: b.point !== 0; color: parent.modelData[0]; radius: 6 * b.u; rotation: 45
                 width: b.height / Math.SQRT2 + 2 * parent.out; height: width; x: (b.point < 0 ? b.start : b.start + b.body) - width / 2; y: (b.height - height) / 2
@@ -53,6 +63,7 @@ Item {
     Item {
         readonly property real high: b.height - 2 * b.line - b.lip
         Rectangle { x: b.start + b.line; y: b.line; width: b.body - 2 * b.line; height: parent.high; radius: b.round - b.line; color: b.face }
+        Rectangle { visible: b.point !== 0; color: b.face; x: b.point < 0 ? b.start + b.line : b.start + b.body - b.round; width: b.round - b.line; y: b.line; height: parent.high }
         Rectangle {
             visible: b.point !== 0; color: b.face; radius: 4 * b.u; rotation: 45
             width: parent.high / Math.SQRT2; height: width; x: (b.point < 0 ? b.start : b.start + b.body) - width / 2; y: b.line + (parent.high - height) / 2
@@ -65,7 +76,7 @@ Item {
         readonly property real gap: picture && b.text ? 12 * b.u : 0
         readonly property real room: b.body - (b.body < 160 * b.u ? 10 : 24) * b.u - drawn - gap
         width: drawn + gap + label.width; height: parent.height - 5 * b.u; x: b.start + (b.body - width) / 2
-        Icon { visible: inner.picture; name: b.icon; white: b.down; width: inner.drawn; x: b.trailing ? label.width + inner.gap : 0; anchors.verticalCenter: parent.verticalCenter }
+        Icon { visible: inner.picture; name: b.icon; white: b.down && !b.icon.startsWith("gable"); width: inner.drawn; x: b.trailing ? label.width + inner.gap : 0; anchors.verticalCenter: parent.verticalCenter }
         Label {
             id: label
             u: b.u; size: b.size; display: b.display; text: b.text; color: b.ink

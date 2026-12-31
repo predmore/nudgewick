@@ -1,6 +1,5 @@
 import QtQuick
 import "Look.js" as Look
-import "People.js" as People
 
 // Who is playing: everyone has a house, their face in the window and their name on a plate; tap it to go on as them. The
 // light is on at whoever plays now. An empty house at the end takes somebody new. No passwords; it only keeps everyone's
@@ -20,15 +19,20 @@ Page {
     readonly property real begin: ui.header + 30 * u
     readonly property real low: height - Math.max(ui.margin * 0.6, ui.corner ? ui.corner * 0.2 : 0)
     readonly property int most: Math.max(2, Math.min(5, Math.floor((width - 2 * ui.margin + gap) / (300 * u + gap))))
-    readonly property int columns: Math.max(2, Math.min(most, list.length + 1))
+    // Few people fill the screen: two houses side by side, then two by two, then three by three.
+    readonly property int count: list.length + 1
+    readonly property int columns: Math.min(most, ui.wide ? Math.max(2, Math.ceil(count / 2)) : count <= 4 ? 2 : count <= 9 ? 3 : most)
     readonly property real one: (width - 2 * ui.margin - (columns - 1) * gap) / columns
-    readonly property real biggest: Math.min(one * 0.86, 720 * u) * 1.25 + plate + 24 * u         // a row of houses as large as they get
-    readonly property int rows: Math.max(1, Math.min(Math.ceil((list.length + 1) / columns), Math.floor((low - begin + gap) / (Math.min(biggest, 330 * u) + gap))))
+    readonly property real biggest: Math.min(one * 0.86, 760 * u) * 1.25 + plate + 24 * u         // a row of houses as large as they get
+    readonly property int rows: Math.max(1, Math.min(Math.ceil(count / columns), Math.floor((low - begin + gap) / (Math.min(biggest, 330 * u) + gap))))
     readonly property real tall: Math.min(biggest, (low - begin + gap) / rows - gap)
     readonly property int per: Math.max(1, rows * columns - 1)          // people on a page; the empty house ends every page
     readonly property int pages: Math.ceil(list.length / per)
     readonly property real edge: low - plate - 24 * u                  // the meadow, where the front houses stand
     clear: [Qt.rect(0, low - rows * (tall + gap), width, height)]
+    moonSize: list.length === 1 ? Math.min(300 * u, low - rows * (tall + gap) - ui.header - 40 * u) : Math.min(150 * u, ui.header * 1.05, titleEnd - titleRight - 50 * u)
+    moonX: list.length === 1 ? width - moonSize - 2 * ui.margin : titleEnd - moonSize - 24 * u
+    moonY: list.length === 1 ? ui.header + 20 * u : 8 * u
     Component.onCompleted: at = Math.floor(list.findIndex(p => p.id === store.people.active) / per)
     onPagesChanged: at = Math.min(at, pages - 1)
 
@@ -41,8 +45,7 @@ Page {
             required property var modelData
             readonly property bool empty: modelData.id === ""
             readonly property bool me: modelData.id === page.store.people.active
-            readonly property int stars: empty ? 0 : People.sum(me ? page.store.record : page.store.recordOf(modelData.id), 0).stars
-            readonly property real wall: Math.min(width * 0.86, 720 * page.u, (height - page.plate - 24 * page.u) / 1.25)
+            readonly property real wall: Math.min(width * 0.86, 760 * page.u, (height - page.plate - 24 * page.u) / 1.25)
             readonly property real line: Math.max(2, Math.round(4 * page.u))
             readonly property int row: Math.floor(index / page.columns)
             x: page.ui.margin + index % page.columns * (page.one + page.gap); y: page.low - page.tall - (page.rows - 1 - row) * (page.tall + page.gap); width: page.one; height: page.tall
@@ -84,18 +87,13 @@ Page {
                 icon: card.empty ? "plus" : ""; text: card.empty ? "New player" : ""
                 width: card.empty ? card.width : card.width - rename.width - 14 * page.u; height: page.plate; y: card.height - height
                 onClicked: card.empty ? page.typeName("") : page.choose(card.modelData.id)
-                Label { visible: !card.empty; u: page.u; size: 40; display: true; text: card.modelData.name || ""; color: plate.down ? "white" : "black"; horizontalAlignment: Text.AlignHCenter; x: 12 * page.u; width: parent.width - 2 * x; y: 4 * page.u; height: card.stars ? parent.height * 0.54 : parent.height - 9 * page.u }
-                Row {
-                    visible: card.stars > 0; spacing: 6 * page.u; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.52; height: parent.height * 0.34
-                    Icon { name: "star"; width: parent.height * 0.9; anchors.verticalCenter: parent.verticalCenter }
-                    Label { objectName: "stars"; u: page.u; size: 30; display: true; text: card.stars; color: plate.down ? "white" : "black"; width: Math.ceil(implicitWidth); height: parent.height }
-                }
+                Label { visible: !card.empty; u: page.u; size: 40; display: true; text: card.modelData.name || ""; color: plate.down ? "white" : "black"; horizontalAlignment: Text.AlignHCenter; x: 12 * page.u; width: parent.width - 2 * x; y: 4 * page.u; height: parent.height - 9 * page.u }
             }
             Btn { id: rename; visible: !card.empty; objectName: "rename-" + card.modelData.id; u: page.u; icon: "brush"; fill: Look.SAND; reach: 0; width: Math.min(110 * page.u, card.width * 0.3); height: page.plate; x: card.width - width; y: plate.y; onClicked: page.typeName(card.modelData.id) }
         }
     }
     function choose(id) { store.select(id); chosen() }
 
-    Btn { id: earlier; objectName: "earlier"; visible: page.pages > 1; u: page.u; icon: "back"; point: -1; width: 130 * page.u; height: page.signH; x: later.x - width - 20 * page.u; y: later.y; enabled: page.at > 0; onClicked: page.at-- }
-    Btn { id: later; objectName: "later"; visible: page.pages > 1; u: page.u; icon: "next"; point: 1; width: 130 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.ui.header + 10 * page.u; enabled: page.at < page.pages - 1; onClicked: page.at++ }
+    Btn { id: earlier; objectName: "earlier"; visible: page.pages > 1; u: page.u; icon: "back"; point: -1; width: 130 * page.u; height: page.signH; x: later.x - width - 20 * page.u; y: later.y; hang: y; enabled: page.at > 0; onClicked: page.at-- }
+    Btn { id: later; objectName: "later"; visible: page.pages > 1; u: page.u; icon: "next"; point: 1; width: 130 * page.u; height: page.signH; x: page.width - page.ui.margin - width; y: page.ui.header + 10 * page.u; hang: y; enabled: page.at < page.pages - 1; onClicked: page.at++ }
 }

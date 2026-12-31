@@ -12,7 +12,7 @@ var TEXT = "Nudgewick Text", DISPLAY = "Nudgewick Display"      // ui/fonts, loa
 var BLOCKS = []
 BLOCKS[Engine.SINGLE] = MINT; BLOCKS[Engine.TALL] = SKY; BLOCKS[Engine.WIDE] = YELLOW
 BLOCKS[Engine.BIG] = RED; BLOCKS[Engine.TALL3] = ORANGE; BLOCKS[Engine.WIDE3] = ORANGE
-var TIERS = [GREEN, SKY, YELLOW, ORANGE, RED]
+var TIERS = [MINT, SKY, YELLOW, ORANGE, RED]            // Easy in mint, to stand out on the meadow
 function tier(id) { return TIERS[id - 1] }
 
 // Everyone's own color, whatever the name.

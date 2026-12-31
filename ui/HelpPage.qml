@@ -2,7 +2,8 @@ import QtQuick
 import "Engine.js" as Engine
 import "Look.js" as Look
 
-// How to play: three pictures, a few words each.
+// How to play: three little scenes, a few words each. Upright they lie below each other, each on its own strip of
+// meadow; lying, side by side on one meadow, the words above.
 Page {
     id: page
     objectName: "helping"
@@ -11,12 +12,14 @@ Page {
     readonly property var parts: [
         { text: "Bring Wick home to the pink rug.", puzzle: "4x3 6 1 B0T2S3S8S9", at: null, undo: [] },
         { text: "Tap or swipe a block to slide it.", puzzle: "4x3 6 1 B0T2S3S8S9", at: [0, 6, 3, 8, 9], undo: [[1, 2, 6]] },
-        { text: "Fewer moves, more stars.", puzzle: "", at: null, undo: [] }]
-    // Below each other, the picture beside its words; or side by side, the words below.
+        { text: "Fewer moves, more stars.", puzzle: "4x3 6 1 B6T0S1S8S9", at: null, undo: [], stars: true }]
     readonly property real one: wide ? (width - 4 * ui.margin) / 3 : width - 2 * ui.margin
     readonly property real tall: wide ? height - ui.header - ui.margin : (height - ui.header - 20 * u) / 3
-    readonly property real words: wide ? Math.min(200 * u, tall * 0.3) : 0
-    clear: wide ? [Qt.rect(0, ui.header + tall - words, width, words)] : [Qt.rect(ui.margin + one * 0.56, ui.header, width, height)]
+    readonly property real words: wide ? Math.min(200 * u, tall * 0.26) : 0
+    readonly property real grass: 34 * u
+    clear: wide ? [Qt.rect(0, ui.header, width, words + 20 * u)] : [Qt.rect(ui.margin + one * 0.56, ui.header, width, height)]
+
+    Meadow { visible: page.wide; u: page.u; width: page.width; height: page.height; edge: page.height - page.ui.margin - page.grass; keep: [[0, page.width]] }
     Repeater {
         model: page.parts
         Item {
@@ -24,25 +27,28 @@ Page {
             required property int index
             required property var modelData
             readonly property real room: page.wide ? width : width * 0.56        // for the picture
-            readonly property real high: page.wide ? height - page.words : height - 30 * page.u
+            readonly property real high: height - page.grass - (page.wide ? page.words : 16 * page.u)
             x: page.ui.margin + (page.wide ? index * (page.one + page.ui.margin) : 0); y: page.ui.header + (page.wide ? 0 : index * page.tall); width: page.one; height: page.tall
+            Rectangle {         // the ground of the scene, from edge to edge
+                visible: !page.wide; color: Look.GREEN; x: -page.ui.margin; width: page.width; y: part.height - page.grass - 10 * page.u; height: page.grass
+            }
             Board {
                 id: picture
-                visible: part.modelData.puzzle !== ""; enabled: false
-                puzzle: visible ? Engine.parse(1, 1, part.modelData.puzzle) : null
-                game: visible ? { at: part.modelData.at || puzzle.pieces.map(p => p.at), undo: part.modelData.undo, hints: 0 } : null
-                playing: part.modelData.undo.length > 0; roof: true; tier: 1
-                cell: Math.floor(Math.min(part.room / 4.61, (part.high - 24 * page.u) / 4.02, 260 * page.u))
-                x: (part.room - width) / 2; y: part.high - 24 * page.u - height + rim
+                enabled: false; roof: true; tier: 1
+                puzzle: Engine.parse(1, 1, part.modelData.puzzle)
+                game: ({ at: part.modelData.at || puzzle.pieces.map(p => p.at), undo: part.modelData.undo, hints: 0 })
+                playing: part.modelData.undo.length > 0
+                readonly property real lift: part.modelData.stars ? 1.15 : 0        // room for the stars above the roof
+                cell: Math.floor(Math.min(part.room / 4.61, part.high / (4.02 + lift), 260 * page.u))
+                x: (part.room - width) / 2; y: part.height - page.grass - (page.wide ? 0 : 10 * page.u) - height + rim
             }
-            Rectangle {         // the grass the house stands on
-                visible: picture.visible; color: Look.GREEN; radius: height / 2
-                x: picture.x - picture.eaves - 30 * page.u; width: picture.width + 2 * picture.eaves + 60 * page.u; y: part.high - 24 * page.u; height: 30 * page.u
+            Stars {
+                visible: part.modelData.stars === true; n: 3; dark: true; arc: true; size: picture.cell * 0.95
+                x: picture.x + (picture.width - width) / 2; y: picture.y - picture.roofH - height - 6 * page.u
             }
-            Stars { visible: !picture.visible; n: 3; dark: true; size: Math.min(part.room / 3.5, part.high * 0.6, 220 * page.u); x: (part.room - width) / 2; y: (part.high - height) / 2 }
             Label {
                 objectName: "words"; u: page.u; size: 56; display: true; color: "white"; text: part.modelData.text; wrapMode: Text.WordWrap; fontSizeMode: Text.Fit; lineHeight: 1.05
-                x: page.wide ? 0 : part.room + 40 * page.u; width: parent.width - x; y: page.wide ? part.high : 0; height: page.wide ? page.words : part.high
+                x: page.wide ? 0 : part.room + 40 * page.u; width: parent.width - x; y: page.wide ? 10 * page.u : 0; height: page.wide ? page.words : part.high
                 horizontalAlignment: page.wide ? Text.AlignHCenter : Text.AlignLeft; verticalAlignment: page.wide ? Text.AlignTop : Text.AlignVCenter
             }
         }

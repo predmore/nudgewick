@@ -77,7 +77,7 @@ class UiTest(unittest.TestCase):
         self.assertEqual(self.solve(), a.puzzle()["par"])
         a.press("levels")
         self.assertTrue(a.has("level-3"))
-        self.assertEqual(a.text("sum"), "2")
+        self.assertEqual(int(a.js(a.find("level-3"), "best")[1]), 2, "two stars on its roof: a hint was taken")
     def test_solves_easy(self): self.solves(1)
     def test_solves_medium(self): self.solves(2)
     def test_solves_hard(self): self.solves(3)
@@ -93,7 +93,27 @@ class UiTest(unittest.TestCase):
         a.press("tier-2"); self.assertEqual(a.text("title"), "Medium 2")
         a.press("back"); a.press("tier-3"); self.assertEqual(a.text("title"), "Hard 1", "the begun one is resumed")
         self.assertEqual(self.moves(), 1)
-        self.play(5, 1); self.solve(); self.assertFalse(a.has("harder")); self.assertTrue(a.has("next"))
+        self.play(5, 1); self.solve(); self.assertFalse(a.has("harder")); self.assertFalse(a.has("easier")); self.assertTrue(a.has("next"))
+
+    def win(self, tier, level, stars):
+        """Solves a puzzle along the shortest way, for 3 stars; with a hint for 2; with many moves first for 1."""
+        a = self.app; self.play(tier, level); page = a.find("play")
+        if stars == 1:      # moves that went nowhere, as many as it takes to lose two stars
+            g = a.game(); page.setProperty("game", {"at": g["at"], "undo": [[0, int(g["at"][0]), int(g["at"][0])]] * (2 * int(a.puzzle()["par"])), "hints": 0})
+        if stars == 2: self.hint()
+        if not page.property("won"):
+            QMetaObject.invokeMethod(page, "walk", Q_ARG("QVariant", 0)); a.settle()
+        self.assertEqual(a.find("stars").property("n"), stars)
+
+    def test_signs_after_a_win(self):
+        """Three or two stars lead up to a harder difficulty, one star down to an easier one; where there is none, only onward."""
+        a = self.start()
+        for tier, stars, there in ((2, 3, "harder"), (2, 2, "harder"), (2, 1, "easier"), (1, 1, None), (5, 3, None), (5, 2, None), (5, 1, "easier")):
+            with self.subTest(f"{tier} with {stars}"):
+                self.win(tier, 5 + stars, stars)
+                self.assertTrue(a.has("next"))
+                self.assertEqual([n for n in ("harder", "easier") if a.has(n)], [there] if there else [])
+        a.press("easier"); self.assertTrue(a.text("title").startswith("Expert"))
 
     def test_tap_again_and_undo(self):
         a = self.start(); self.play(1, 1)
@@ -103,6 +123,7 @@ class UiTest(unittest.TestCase):
             a.press(f"block-{i}")
             if list(a.game()["at"]) != start: moved = i; break
             self.assertEqual(self.page("cross"), i, "a block that cannot move pulls a face"); self.assertEqual(self.moves(), 0)
+            self.assertFalse(a.has("undo") or a.has("restart"), "nothing to undo yet")
         self.assertIsNotNone(moved)
         self.assertEqual(self.page("cross"), -1); self.assertEqual(self.moves(), 1)
         for _ in range(8):      # through all its places, and back
@@ -147,7 +168,7 @@ class UiTest(unittest.TestCase):
         a = self.start(); self.play(1, 2); self.solve()
         at = list(a.game()["at"]); a.press("block-0"); self.assertEqual(list(a.game()["at"]), at)
         a.press("again"); self.assertEqual(self.moves(), 0); self.assertFalse(a.find("play").property("won"))
-        self.assertTrue(a.has("undo"))
+        self.assertTrue(a.has("hint")); self.assertFalse(a.has("undo"))
 
     def test_quick_taps(self):
         """Taps that come faster than the app can think: nothing is lost or mixed up."""
@@ -155,7 +176,7 @@ class UiTest(unittest.TestCase):
         for _ in range(3):
             a.press("hint", wait=False)
             for i in range(6): a.press(f"block-{i}", wait=False)
-            a.press("undo", wait=False)
+            if a.has("undo"): a.press("undo", wait=False)
         a.settle(); self.assertIsNone(a.js(a.find("play"), "hint"))
         a.press("back", wait=False); a.settle()
         self.assertTrue(a.has("home"))
@@ -184,10 +205,10 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
     def test_people_are_apart(self):
         a = self.start(); self.play(1, 1); self.solve()
         self.add("Ada")
-        self.assertEqual(a.text("name"), "Ada"); self.assertFalse(a.has("stars-1")); self.assertEqual(a.text("offer"), "Easy 1")
+        self.assertEqual(a.text("name"), "Ada"); self.assertEqual(a.find("house-1").property("lit"), 0); self.assertEqual(a.text("offer"), "Easy 1")
         a.press("continue"); self.assertEqual(self.moves(), 0); self.assertTrue(a.has("teach"), "Ada's first puzzle")
         self.solve()
-        self.go({"screen": "people"}); a.press("person-p1"); self.assertEqual(a.text("name"), "Player 1"); self.assertEqual(a.text("stars-1"), "2")
+        self.go({"screen": "people"}); a.press("person-p1"); self.assertEqual(a.text("name"), "Player 1"); self.assertGreater(a.find("house-1").property("lit"), 0, "the light is on in Easy")
         self.go({"screen": "people"}); a.press("rename-p1")
         for _ in range(8): a.press("key-erase")
         for c in "ada": a.press("key-" + c.upper())
@@ -211,8 +232,8 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
     def test_levels_and_numbers(self):
         a = self.start(); a.press("tier-3"); self.assertEqual(a.text("title"), "Hard 1")
         a.press("levels")
-        self.assertEqual(a.text("title"), "Hard"); self.assertFalse(a.find("earlier").isEnabled())
-        first = a.text("span"); a.press("later"); self.assertNotEqual(a.text("span"), first)
+        self.assertEqual(a.text("title"), "Hard"); self.assertFalse(a.has("earlier"), "nothing before the first page")
+        a.press("later"); self.assertEqual(a.find("levels").property("at"), 1); self.assertTrue(a.has("earlier"))
         a.press("jump")
         for c in "012345": a.press("key-" + c)
         self.assertEqual(a.text("typed"), "12,345")

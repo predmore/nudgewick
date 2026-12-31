@@ -28,21 +28,25 @@ Item {
 
     // ---- places, from the bottom up: the name signs of the street, the road, the houses on it; above, the hill
     readonly property real column: wide ? (width - 3 * ui.margin) / 2 : width - 2 * ui.margin
-    readonly property real letter: Math.min(column / 9.9, 150 * u)          // one letter of the name
-    readonly property real beam: ui.header + 8 * u + letter * 1.1           // the top of the beam the letters stand on
+    // The name of the village: lying, larger and in the middle above both halves.
+    readonly property real letter: wide ? Math.min((width - 2 * ui.margin) / 12, 170 * u) : Math.min(column / 10.2, 150 * u)
+    readonly property real beam: ui.header + 8 * u + letter * 1.06         // the top of the beam the letters stand on
     readonly property bool tight: !wide && height < 1000 * u                // room for a sign instead of the house on the hill
-    readonly property real plank: Math.min(124 * u, height * 0.12)          // the name sign of a house in the street
+    readonly property real plank: Math.min(84 * u, height * 0.09)           // the name sign of a house in the street, on a short post
+    readonly property real post: 26 * u
     readonly property real low: height - Math.max(ui.margin * 0.6, ui.corner ? ui.corner + 4 - plank / 2 : 0)      // Master's sign clear of AppLoad's handle
-    readonly property real road: low - plank - 26 * u                       // where the street houses stand
-    readonly property real house: column / 5 * 0.8                          // the widest of them
-    readonly property real floorH: Math.min(house * 0.62, (road - (wide ? beam + 60 * u : beam + 300 * u) - house * 0.38) / 5)
+    readonly property real road: low - plank - post - 24 * u                // where the street houses stand
+    readonly property real house: column / 5 * (wide ? 0.9 : 0.8)           // the widest of them
+    readonly property real floorH: Math.min(house * (wide ? 0.78 : 0.62), (road - (wide ? beam + 60 * u : beam + 300 * u) - house * 0.38) / 5)
     readonly property real crest: wide ? road + 6 * u : road - (house * 0.68 * 0.56 + 5 * floorH) - 40 * u       // the top of the hill
     readonly property real streetX: wide ? 2 * ui.margin + column : ui.margin
 
     Night {
         u: page.u; width: page.width; height: page.height; moon: Math.min(170 * page.u, page.wide ? page.ui.header * 1.1 : Math.min(page.ui.header * 0.92, helper.x - who.x - who.width - 60 * page.u))
-        moonX: page.wide ? page.streetX + (page.column - moon) / 2 : helper.x - moon - 30 * page.u; moonY: page.wide ? page.beam - moon * 0.6 : 6 * page.u
-        clear: [Qt.rect(0, 0, who.x + who.width + 20 * page.u, page.ui.header), Qt.rect(page.ui.margin, page.ui.header, page.column, page.beam - page.ui.header + 30 * page.u)]
+        moonX: page.wide ? page.streetX + (page.column - moon) / 2 : helper.x - moon - 30 * page.u; moonY: page.wide ? page.beam + 40 * page.u : 6 * page.u
+        clear: [Qt.rect(0, 0, who.x + who.width + 20 * page.u, page.ui.header), Qt.rect(0, page.ui.header, page.width, page.beam - page.ui.header + 30 * page.u),
+                Qt.rect(card.x + picture.x - picture.eaves, card.y + picture.y - picture.roofH, picture.width + 2 * picture.eaves, picture.height + picture.roofH),
+                Qt.rect(card.x + board.x, card.y + board.upper, board.w, 260 * page.u), Qt.rect(page.streetX, page.road - 5 * page.floorH - page.house * 0.7, page.column, page.height)]
     }
 
     // ---- the hill with Wick's house, and a signpost: its name above, the way in below
@@ -55,13 +59,13 @@ Item {
         visible: !page.tight
         readonly property string offer: Engine.tier(page.offer.tier).name + " " + Look.thousands(page.offer.level)
         readonly property var size: Engine.TIERS[page.offer.tier - 1].boards[0]
-        readonly property real houseX: (width * (page.wide ? 0.62 : 0.56) - picture.width) / 2
+        readonly property real houseX: (width * (page.wide ? 0.66 : 0.56) - picture.width) / 2
         x: page.ui.margin; y: page.beam + 40 * page.u; width: page.column; height: page.crest - y
         Board {
             id: picture
             objectName: "picture"; roof: true; tier: page.offer.tier
             puzzle: page.puzzle; game: page.game; columns: puzzle ? puzzle.columns : card.size[0]; rows: puzzle ? puzzle.rows : card.size[1]
-            cell: Math.floor(Math.min(card.width * (page.wide ? 0.6 : 0.52) / (columns + 0.61), (card.height - 10 * page.u) / (rows + 1.02)))
+            cell: Math.floor(Math.min(card.width * (page.wide ? 0.64 : 0.52) / (columns + 0.61), (card.height - 10 * page.u) / (rows + 1.02)))
             x: card.houseX; y: card.height - height + rim
         }
         MouseArea { objectName: "hit-picture"; anchors.fill: picture; onClicked: page.play(page.offer.tier, page.offer.level) }
@@ -78,7 +82,7 @@ Item {
             Btn {
                 objectName: "continue"; u: page.u; primary: true; display: true; size: 46; text: page.begun ? "Continue" : "Play"; point: 1
                 width: board.w; height: 110 * page.u; y: board.upper + 116 * page.u + 26 * page.u
-                post: page.hillAt(card.x + board.x + width / 4) - card.y - y - height + 10 * page.u
+                post: page.hillAt(card.x + board.x + (width - height / 2) / 2) - card.y - y - height + 16 * page.u      // its foot in the hill, where it stands
                 onClicked: page.play(page.offer.tier, page.offer.level)
             }
             Rectangle {     // the post between the two signs
@@ -93,15 +97,16 @@ Item {
     // ---- the top: who is playing, help and the way out on wooden signs, and the name of the village on its beam
     Btn {
         id: who
-        objectName: "person"; u: page.u; height: 84 * page.u; x: page.ui.margin; y: (page.ui.header - height) / 2
+        objectName: "person"; u: page.u; height: 84 * page.u; x: page.ui.margin; y: (page.ui.header - height) / 2; hang: y
         width: Math.min(Math.max(300 * page.u, face.width + called.implicitWidth + 70 * page.u), page.width - 2 * page.ui.margin - 330 * page.u); onClicked: page.people()
         Avatar { id: face; person: page.store.people.active; width: 58 * page.u; x: 14 * page.u; y: 10 * page.u }
         Label { id: called; objectName: "name"; u: page.u; size: 36; text: page.store.name; color: who.down ? "white" : "black"; x: face.x + face.width + 16 * page.u; width: parent.width - x - 22 * page.u; height: parent.height - 5 * page.u }
     }
-    Btn { id: leaver; objectName: "close"; u: page.u; text: "Close"; width: 170 * page.u; height: who.height; x: page.width - page.ui.margin - width; y: who.y; onClicked: page.leave() }
-    Btn { id: helper; objectName: "help"; u: page.u; icon: "help"; width: 92 * page.u; height: who.height; x: leaver.x - width - 24 * page.u; y: who.y; onClicked: page.help() }
+    Btn { id: leaver; objectName: "close"; u: page.u; text: "Close"; width: 170 * page.u; height: who.height; x: page.width - page.ui.margin - width; y: who.y; hang: y; onClicked: page.leave() }
+    Btn { id: helper; objectName: "help"; u: page.u; icon: "help"; width: 92 * page.u; height: who.height; x: leaver.x - width - 24 * page.u; y: who.y; hang: y; onClicked: page.help() }
     Item {
-        x: page.ui.margin; y: page.beam - height; width: page.column; height: page.letter * 1.1
+        readonly property real span: page.letter * 1.12 * 9 - page.letter * 0.12
+        x: (page.width - span) / 2; y: page.beam - height; width: span; height: page.letter
         Rectangle { x: -page.letter * 0.1; y: parent.height - 2 * page.u; width: parent.width + page.letter * 0.2; height: page.letter * 0.2; radius: height * 0.3; color: "white"
             Rectangle { anchors { fill: parent; margins: Math.max(2, Math.round(3 * page.u)) } radius: parent.radius; color: "black"
                 Rectangle { anchors { fill: parent; margins: Math.max(2, Math.round(4 * page.u)) } anchors.bottomMargin: Math.max(4, 8 * page.u); radius: parent.radius * 0.6; color: Look.SAND } } }
@@ -111,8 +116,8 @@ Item {
                 id: letter
                 required property int index
                 required property string modelData
-                readonly property real size: page.letter * 1.1
-                x: index * page.column / 9 + (page.column / 9 - size) / 2; width: size; height: size
+                readonly property real size: page.letter
+                x: index * page.letter * 1.12; width: size; height: size
                 rotation: [-4, 3, -2, 4, -3, 2, -4, 3, -2][index]; transformOrigin: Item.Bottom
                 Rectangle { anchors { fill: parent; margins: -Math.max(2, 3 * page.u) } radius: parent.width * 0.18; color: "white" }
                 Rectangle { anchors.fill: parent; radius: parent.width * 0.16; color: "black" }
@@ -123,7 +128,7 @@ Item {
     }
 
     // ---- the street: a road on the meadow, five houses on it, their names on signs in front
-    Meadow { u: page.u; width: page.width; height: page.height; edge: page.road + 6 * page.u }
+    Meadow { u: page.u; width: page.width; height: page.height; edge: page.road + 6 * page.u; keep: [[0, page.width]] }      // the road is its edge: no grass
     Rectangle {         // the road: white rim, black edge, sand
         x: page.wide ? page.streetX - page.ui.margin * 0.5 : 0; width: page.width - x; y: page.road - 6 * page.u; height: 30 * page.u; color: "black"
         Rectangle { y: Math.max(2, Math.round(4 * page.u)); width: parent.width; height: parent.height - 2 * y; color: Look.SAND }
@@ -142,6 +147,7 @@ Item {
                 x: index * street.slot; width: street.slot; height: street.height
                 House {
                     id: home
+                    objectName: "house-" + lot.modelData.id
                     floors: lot.index + 1; tier: lot.modelData.id; crooked: lot.index === 4; floorH: page.floorH; dark: plate.down
                     width: page.house * [1, 0.92, 0.84, 0.76, 0.68][lot.index]; x: (lot.width - width) / 2; y: page.road - height + 4 * page.u
                     lit: Math.min(2 * floors, Math.ceil(lot.sum.solved * 2 * floors / 20))     // full after twenty solved
@@ -150,14 +156,9 @@ Item {
                 Btn {
                     id: plate
                     objectName: "tier-" + lot.modelData.id; u: page.u; reach: 0; held: near.pressed
-                    x: 6 * page.u; width: lot.width - 12 * page.u; y: page.road + 34 * page.u; height: page.plank
+                    x: 12 * page.u; width: lot.width - 24 * page.u; y: page.road + 24 * page.u; height: page.plank; post: page.post
+                    display: true; size: 40; text: lot.modelData.name
                     onClicked: page.pick(lot.modelData.id)
-                    Label { u: page.u; size: 44; display: true; text: lot.modelData.name; color: plate.down ? "white" : "black"; horizontalAlignment: Text.AlignHCenter; x: 8 * page.u; width: parent.width - 2 * x; y: 4 * page.u; height: lot.sum.stars ? parent.height * 0.52 : parent.height - 9 * page.u }
-                    Row {
-                        visible: lot.sum.stars > 0; spacing: 6 * page.u; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.5; height: parent.height * 0.36
-                        Icon { name: "star"; width: parent.height * 0.9; anchors.verticalCenter: parent.verticalCenter }
-                        Label { objectName: "stars-" + lot.modelData.id; u: page.u; size: 32; display: true; text: lot.sum.stars; color: plate.down ? "white" : "black"; width: Math.ceil(implicitWidth); height: parent.height }
-                    }
                 }
             }
         }

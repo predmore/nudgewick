@@ -5,7 +5,7 @@ import "People.js" as People
 
 // The puzzles of one difficulty, a street of houses with their numbers, a page at a time. There is no last page and none is
 // locked. Where one is solved the light is on and its stars sit on the roof; one that is begun has its door open; at the
-// next one Wick waits at the door.
+// next one Wick waits at the door. Signs in the meadow lead along the street and to a number.
 Page {
     id: page
     objectName: "levels"
@@ -17,17 +17,8 @@ Page {
     signal jump
 
     title: Engine.tier(tier).name
-    titleEnd: total.x - 20 * u
     Component.onCompleted: turn(view.page >= 0 ? view.page : Math.floor((store.record.last.tier === tier ? People.offered(store.record).level - 1 : next - 1) / per))
     function turn(n) { at = Math.max(0, Math.min(n, Math.floor((People.HIGHEST - 1) / per))); view.page = at }
-
-    readonly property var sum: People.sum(store.record, tier)
-    Row {
-        id: total
-        spacing: 12 * page.u; height: page.ui.header; x: page.width - page.ui.margin - width; visible: page.sum.stars > 0
-        Icon { name: "star"; width: 60 * page.u; anchors.verticalCenter: parent.verticalCenter }
-        Label { objectName: "sum"; u: page.u; size: 52; display: true; color: "white"; text: page.sum.stars; height: parent.height; width: Math.ceil(implicitWidth) }
-    }
 
     readonly property real gap: 22 * u
     readonly property int columns: Math.max(3, Math.min(8, Math.floor((width - 2 * ui.margin + gap) / (260 * u))))
@@ -79,7 +70,7 @@ Page {
                 }
                 Rectangle {         // Wick, waiting at the door of the next one
                     visible: tile.next; color: "black"; radius: width * 0.2
-                    width: tile.wall * 0.34; height: width; x: (tile.wall - width) / 2; y: tile.line + front.high - height + tile.line
+                    width: Math.min(tile.wall * 0.34, front.high * 0.42); height: width; x: (tile.wall - width) / 2; y: tile.line + front.high - height + tile.line
                     Rectangle { x: tile.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x - tile.line; radius: parent.radius - x; color: Look.RED }
                     Eyes { size: parent.width * 0.26; gap: size * 0.4; open: true; lookY: 0.4; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.22 }
                 }
@@ -96,8 +87,7 @@ Page {
     readonly property bool tight: end - ui.margin < 760 * u
     Meadow { u: page.u; width: page.width; height: page.height; edge: page.edge }
     Btn { objectName: "jump"; u: page.u; text: "Go to"; display: true; width: (page.tight ? 170 : 210) * page.u; height: 84 * page.u; post: page.post; x: page.ui.margin; y: page.footY; onClicked: page.jump() }
-    Btn { objectName: "earlier"; u: page.u; icon: "back"; point: -1; width: later.width; height: 84 * page.u; post: page.post; x: later.x - span.width - width; y: page.footY; enabled: page.at > 0; onClicked: page.turn(page.at - 1) }
-    Label { id: span; objectName: "span"; u: page.u; size: 34; display: true; color: "white"; text: Look.thousands(page.at * page.per + 1) + " to " + Look.thousands((page.at + 1) * page.per); horizontalAlignment: Text.AlignHCenter; visible: !page.tight; width: page.tight ? 16 * page.u : Math.min(330 * page.u, page.end - page.ui.margin - 520 * page.u); height: later.height; x: later.x - width; y: page.footY }
+    Btn { objectName: "earlier"; u: page.u; icon: "back"; point: -1; width: later.width; height: 84 * page.u; post: page.post; x: later.x - width - 30 * page.u; y: page.footY; visible: page.at > 0; onClicked: page.turn(page.at - 1) }
     Btn { id: later; objectName: "later"; u: page.u; icon: "next"; point: 1; width: (page.tight ? 130 : 150) * page.u; height: 84 * page.u; post: page.post; x: page.end - width; y: page.footY; onClicked: page.turn(page.at + 1) }
-    clear: [Qt.rect(span.x, span.y, span.width, span.height), Qt.rect(total.x - 20 * u, 0, total.width + 40 * u, ui.header)].concat(Array.from({ length: rows }, (_, r) => Qt.rect(0, ui.header + 30 * u + r * (tall + gap), width, tall)))
+    clear: [].concat(Array.from({ length: rows }, (_, r) => Qt.rect(0, ui.header + 30 * u + r * (tall + gap), width, tall)))
 }

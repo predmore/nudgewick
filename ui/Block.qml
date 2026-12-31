@@ -14,6 +14,7 @@ Item {
     property bool cross: false          // it cannot go there: eyes open, mouth flat
     property bool tucked: false         // Wick at home
     property bool marked: false         // shown by a hint
+    property bool glad: false           // a neighbor woken by a perfect win: eyes open, a smile
     property real lookX: 0
     property real lookY: 0
     readonly property bool big: kind === Engine.BIG
@@ -28,26 +29,27 @@ Item {
         x: base.x + block.line; y: base.y + block.line; width: base.width - 2 * block.line; height: base.height - 2 * block.line - block.lip
         radius: base.radius - block.line; color: block.fill
     }
-    Rectangle {         // the mark of a hint: a second contour, white between
+    Rectangle {         // the mark of a hint: a frame in the lantern's yellow, between black lines
         visible: block.marked; anchors { fill: body; margins: block.cell * 0.035 }
-        radius: body.radius * 0.75; color: "transparent"; border { color: "white"; width: block.cell * 0.06 }
-        Rectangle { anchors { fill: parent; margins: block.cell * 0.04 } radius: parent.radius * 0.7; color: "transparent"; border { color: "black"; width: block.cell * 0.035 } }
+        radius: body.radius * 0.75; color: "transparent"; border { color: "black"; width: block.cell * 0.03 }
+        Rectangle { anchors { fill: parent; margins: block.cell * 0.025 } radius: parent.radius * 0.85; color: "transparent"; border { color: Look.YELLOW; width: block.cell * 0.06 }
+            Rectangle { anchors { fill: parent; margins: block.cell * 0.055 } radius: parent.radius * 0.8; color: "transparent"; border { color: "black"; width: block.cell * 0.03 } } }
     }
     Eyes {              // in the upper cell of a tall block, so the corners of the rug never cover them
         id: eyes
         // A neighbor's open eyes are a little larger than its closed ones, and look down a little: awake, not staring.
         readonly property bool woken: !block.big && open
-        size: block.cell * (block.big ? 0.42 : woken ? 0.21 : 0.17); gap: size * (block.big ? 0.5 : woken ? 0.6 : 0.85); open: (block.awake || block.cross) && !block.tucked
+        size: block.cell * (block.big ? 0.42 : woken ? 0.21 : 0.17); gap: size * (block.big ? 0.5 : woken ? 0.6 : 0.85); open: (block.awake || block.cross || block.glad) && !block.tucked
         lookX: block.lookX; lookY: woken ? 0.45 : block.lookY
         anchors.horizontalCenter: body.horizontalCenter; y: body.y + (block.big ? body.height * 0.4 : block.cell * 0.44) - height / 2
     }
-    Item {              // Wick's smile
-        visible: block.big && !block.cross && !block.tucked; clip: true; width: block.cell * 0.36; height: width * 0.36; anchors.horizontalCenter: body.horizontalCenter; y: eyes.y + eyes.height + block.cell * 0.14
+    Item {              // Wick's smile, and a woken neighbor's
+        visible: (block.big || block.glad) && !block.cross && !block.tucked; clip: true; width: block.cell * (block.big ? 0.36 : 0.24); height: width * 0.36; anchors.horizontalCenter: body.horizontalCenter; y: eyes.y + eyes.height + block.cell * (block.big ? 0.14 : 0.06)
         Rectangle { y: parent.height - height; width: parent.width; height: width; radius: width / 2; color: "transparent"; border { color: "black"; width: Math.max(1.5, block.cell * 0.05) } }
     }
     Rectangle {         // a flat mouth
         visible: block.cross; color: "black"
-        width: block.cell * (block.big ? 0.36 : 0.2); height: Math.max(1.5, block.cell * (block.big ? 0.05 : 0.035)); radius: height / 2
+        width: block.cell * (block.big ? 0.4 : 0.3); height: Math.max(2, block.cell * (block.big ? 0.06 : 0.05)); radius: height / 2
         anchors.horizontalCenter: body.horizontalCenter; y: eyes.y + eyes.height + block.cell * (block.big ? 0.2 : 0.1)
     }
     Item {              // the blanket over the lower part of the body: the rug's pink, its white seam turned down as a hem

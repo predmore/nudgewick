@@ -17,6 +17,8 @@ Item {
     property var hint: null             // { index, to }: shown on the block and on the floor
     property bool roof: false
     property int tier: 1                // the color of the roof
+    property bool cheer: false          // a perfect win: the neighbors wake up and smile
+    readonly property real inset: board.cell * 0.07                    // of the rug and its corners alike
     readonly property real roofH: roof ? Math.round(cell * 0.85) : 0
     readonly property real eaves: roof ? Math.round(cell * 0.22) : 0
     property int cross: -1              // the block that could not move, until the next touch
@@ -36,7 +38,7 @@ Item {
 
     Image {             // the roof, a picture from tools/icons.py for this difficulty and width
         visible: board.roof; source: board.roof ? "icons/roof-" + board.tier + "-" + (board.columns > 4 ? 5 : 4) + ".png" : ""
-        x: -board.eaves; y: -board.roofH + board.rim * 0.5; width: board.width + 2 * board.eaves; height: board.roofH
+        x: -board.eaves; y: -board.roofH + board.cell * 0.08 + board.rim * 0.3; width: board.width + 2 * board.eaves; height: board.roofH
         sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
     }
     Rectangle {         // a white rim, so the walls stand out against the night
@@ -52,8 +54,8 @@ Item {
         // Wick's home: a rug on the floor.
         Rectangle {
             visible: !!board.puzzle
-            x: board.puzzle ? board.xOf(board.puzzle.home) + board.cell * 0.07 : 0; y: board.puzzle ? board.yOf(board.puzzle.home) + board.cell * 0.07 : 0
-            width: board.cell * 1.86; height: width; radius: board.cell * 0.12; color: Look.ROSE; border { color: "black"; width: Math.max(1, board.cell * 0.02) }
+            x: board.puzzle ? board.xOf(board.puzzle.home) + board.inset : 0; y: board.puzzle ? board.yOf(board.puzzle.home) + board.inset : 0
+            width: 2 * board.cell - 2 * board.inset; height: width; radius: board.cell * 0.12; color: Look.ROSE; border { color: "black"; width: Math.max(1, board.cell * 0.02) }
             Rectangle { anchors { fill: parent; margins: board.cell * 0.09 } radius: board.cell * 0.08; color: "transparent"; border { color: "white"; width: board.cell * 0.045 } }
         }
         // Stones never move, and have no face.
@@ -81,6 +83,7 @@ Item {
                 awake: big ? !board.solved : index === board.hand
                 cross: index === board.cross
                 tucked: big && board.solved
+                glad: !big && board.cheer
                 lookX: big ? Math.sign(board.puzzle.home % board.columns - at % board.columns) : 0
                 lookY: big ? Math.sign(Math.floor(board.puzzle.home / board.columns) - Math.floor(at / board.columns)) : 0
             }
@@ -88,21 +91,23 @@ Item {
         // Where the block slid last could go on to, or back; and where a hint leads.
         Repeater {
             model: board.playing && board.puzzle ? board.columns * board.rows : 0
-            Rectangle {
+            Rectangle {         // a dot; where a hint leads, a ring of the lantern's yellow between black lines
                 required property int index
                 readonly property bool aim: (board.target & 1 << index) !== 0
                 z: 3; visible: aim || (board.openings & 1 << index) !== 0
-                width: board.cell * (aim ? 0.34 : 0.13); height: width; radius: width / 2; color: aim ? "white" : "black"; border { color: "black"; width: aim ? board.cell * 0.05 : 0 }
+                width: board.cell * (aim ? 0.4 : 0.13); height: width; radius: width / 2; color: "black"
                 x: board.xOf(index) + (board.cell - width) / 2; y: board.yOf(index) + (board.cell - height) / 2
+                Rectangle { visible: parent.aim; anchors.centerIn: parent; width: parent.width * 0.82; height: width; radius: width / 2; color: Look.YELLOW
+                    Rectangle { anchors.centerIn: parent; width: parent.width * 0.62; height: width; radius: width / 2; color: "black"
+                        Rectangle { anchors.centerIn: parent; width: parent.width * 0.7; height: width; radius: width / 2; color: "white" } } }
             }
         }
         // The corners of the rug lie over the neighbors, so home can be found while they stand on it. Wick stands over them.
         Item {
             id: corners
             visible: !!board.puzzle && !board.solved; z: 1
-            // Inset like a block's body, so no arm stands out beside Wick.
-            x: (board.puzzle ? board.xOf(board.puzzle.home) : 0) + shift; y: (board.puzzle ? board.yOf(board.puzzle.home) : 0) + shift; width: 2 * board.cell - 2 * shift; height: width
-            readonly property real shift: Math.max(1, Math.round(board.cell * 0.02))
+            // At the rug's own corners, inside Wick's outline, so no arm stands out beside Wick.
+            x: (board.puzzle ? board.xOf(board.puzzle.home) : 0) + board.inset; y: (board.puzzle ? board.yOf(board.puzzle.home) : 0) + board.inset; width: 2 * board.cell - 2 * board.inset; height: width
             readonly property real arm: board.cell * 0.42
             readonly property real thick: Math.max(4, board.cell * 0.13)
             readonly property real edge: Math.max(1, board.cell * 0.026)
