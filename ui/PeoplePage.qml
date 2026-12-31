@@ -106,6 +106,7 @@ Page {
             // the name, on a small sign hanging on the house front
             Btn {
                 id: plate
+                z: 1                // over the brush, which may reach under it in a small window
                 objectName: card.empty ? "add" : "person-" + card.modelData.id; u: page.u; reach: 0; primary: card.me; held: near.pressed; display: true; size: 40
                 icon: card.empty ? "plus" : ""; text: card.empty ? "New player" : card.modelData.name
                 height: Math.max(64 * page.u, card.wall * 0.15); width: Math.min(card.wall * 0.92, Math.max(160 * page.u, implicitLabel.implicitWidth + 60 * page.u + (card.empty ? 56 * page.u : 0)))

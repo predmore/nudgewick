@@ -255,6 +255,16 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         self.assertEqual(a.text("name"), "AdaM")
         a = self.start(); self.assertEqual(a.text("name"), "AdaM")
 
+    def test_the_brush_leaves_the_name_alone(self):
+        """All of the name plate chooses the person, also where the brush reaches under it in a small window."""
+        self.start(); self.add("Maximilian Longe")
+        for size in ((400, 533), (540, 720), (810, 1080)):
+            a = self.start(*size)
+            for corner in (0.04, 0.5, 0.96):
+                self.go({"screen": "people"}); plate = a.find("person-p2")
+                a.tap(plate.mapToScene(QPointF(plate.width() * corner, plate.height() * 0.9)))
+                self.assertTrue(a.has("home"), f"{size}: the name at {corner} opens something else")
+
     def test_broken_files(self):
         a = self.start(); self.play(1, 1); self.hint(); self.play(1, 2); self.solve(); self.add("Ada"); self.go({"screen": "people"}); a.press("person-p1")
         a.close(); self.app = None
