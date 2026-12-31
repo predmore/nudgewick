@@ -34,4 +34,4 @@ export -f run_job
 rm -rf "$OUT/log"
 mkdir -p "$OUT/log"
 list_jobs | xargs -P "$jobs" -I{} bash -c 'run_job "$1"' run_job {}
-echo "all tests passed"
+echo "all tests passed: $(list_jobs | wc -l | tr -d " ") jobs"

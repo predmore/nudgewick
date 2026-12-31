@@ -320,11 +320,23 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         a.press("restart"); a.press("hint"); self.assertTrue(a.has("undo"))
         a = self.start(); self.play(5, 1); a.press("undo"); self.assertEqual(list(a.game()["at"]), at); self.assertEqual(self.moves(), 2)
 
-    def test_a_person_lost_in_one_list(self):
-        a = self.start(); self.add("Ada"); a.close(); self.app = None
-        f = self.folder / "nudgewick.ini"; text = f.read_text(); self.assertIn('p2\\"', text); f.write_text(text.replace('p2\\"', 'q2\\"', 1))
-        a = self.start(); self.assertEqual(a.text("name"), "Ada"); self.add("Bob"); self.go({"screen": "people"})
-        for n in (1, 2, 3): self.assertTrue(a.has(f"person-p{n}"), n)
+    def test_a_damaged_list_of_people(self):
+        """Any number or name in one of the two lists is changed on disk: the other one is used, and people added later stay."""
+        a = self.start()
+        for name in ("Ada", "Ben"): self.add(name)
+        a.close(); self.app = None; main, copy = self.folder / "nudgewick.ini", self.folder / "nudgewick-copy.ini"; text = main.read_text(); self.assertEqual(text, copy.read_text())
+        for damaged in (main, copy):
+            for old, new in (("p1", "p2"), ("p2", "p1"), ("p2", "q2"), ("p2", "p7"), ("p2", "p999999"), ("Ada", "Ben"), ("Ben", "Bfn"), ("next=4", "next=1"), ("[", "{"), (text, "")):
+                self.assertIn(old, text); main.write_text(text); copy.write_text(text); damaged.write_text(text.replace(old, new, 1))
+                a = self.start(); self.assertEqual(a.text("name"), "Ben", (old, new)); a.close(); self.app = None
+                self.assertIn(text.strip(), main.read_text(), (old, new)); self.assertIn(text.strip(), copy.read_text(), (old, new))
+        a = self.start(); self.add("Cy"); a = self.start(); self.assertEqual(a.text("name"), "Cy")
+
+    def test_the_lesson_and_a_hint(self):
+        """Easy 1 on Astra's way: while a hint is shown, the words do not say something else."""
+        a = self.start(); self.play(1, 1)
+        for cell in (1, 5, 0, 8): a.tap(a.cell(cell))
+        a.press("hint"); self.assertIsNotNone(self.page("hint")); self.assertNotIn("again", a.text("teach"))
 
     def wander(self, seed):
         """Two people play at random: moves, hints, Undo, Start over, other puzzles, wins, the app stopped at any time. After

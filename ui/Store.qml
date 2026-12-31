@@ -5,7 +5,7 @@ import "Game.js" as Game
 import "People.js" as People
 
 // Everything on disk, in <folder> beside the main file:
-//   nudgewick.ini               the people, and who is playing; nudgewick-copy.ini is the same, should the first be damaged
+//   nudgewick.ini               the people, and who is playing, with a sum; nudgewick-copy.ini is the same, should the first be damaged
 //   puzzles.ini                 puzzles made before, so they open at once; it can be deleted at any time
 //   players/<id>/record.ini     what one person has solved, and what they opened last
 //   players/<id>/games.ini      their puzzles that are begun and not solved
@@ -25,16 +25,19 @@ QtObject {
     function parsed(text) { try { const o = JSON.parse(text); return o && typeof o === "object" && !Array.isArray(o) ? o : {} } catch (e) { return {} } }
 
     function start() {
-        const list = peopleIn("nudgewick"), copy = peopleIn("nudgewick-copy")
-        people = People.merged(list, copy) || People.first()
-        if ((list || copy) && JSON.stringify(list) !== JSON.stringify(copy)) setPeople(people)        // one of the two was damaged, or from an older version
+        const main = peopleIn("nudgewick"), copy = peopleIn("nudgewick-copy"), best = main.whole ? main : copy.whole ? copy : main.people ? main : copy
+        people = !best.people ? People.first() : best === copy && main.people ? People.recovered(copy.people, main.people) : best.people
+        if (best.people && !(main.whole && copy.whole && main.text === copy.text)) setPeople(people)      // one of the two was damaged, or missing
         load()
     }
+    // { people: null when there is no list, whole: whether it is as it was written, text }
     function peopleIn(what) {
-        const s = open(what), known = People.parse(s.value("people/list", ""), s.value("people/next", 0), s.value("people/active", ""))
+        const s = open(what), list = String(s.value("people/list", "")), next = Number(s.value("people/next", 0)), active = String(s.value("people/active", "")), sum = String(s.value("people/sum", ""))
         s.destroy()
-        return known
+        const known = People.parse(list, next, active)
+        return { people: known, whole: known !== null && sum === sumOf(list, next, active), text: list + next + active }
     }
+    function sumOf(list, next, active) { return Engine.sealed(0, next, list + " " + active).split(" #").pop() }
     function load() {
         const won = parsed(read(mine("games"), "won"))
         games = parsed(read(mine("games"), "games")); record = recordOf(people.active)
@@ -47,7 +50,8 @@ QtObject {
     // ---- people
     function setPeople(p) {
         people = p
-        for (const what of ["nudgewick", "nudgewick-copy"]) write(what, { "people/list": JSON.stringify(p.list), "people/next": p.next, "people/active": p.active })
+        const list = JSON.stringify(p.list)
+        for (const what of ["nudgewick", "nudgewick-copy"]) write(what, { "people/list": list, "people/next": p.next, "people/active": p.active, "people/sum": sumOf(list, p.next, p.active) })
     }
     function select(id) { if (id !== people.active) { setPeople(People.select(people, id)); load() } }
     function add(name) { setPeople(People.add(people, name, id => read("players/" + id + "/record", "record") !== "" || read("players/" + id + "/games", "games") !== "")); load(); saveRecord(record) }

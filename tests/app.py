@@ -1,6 +1,7 @@
 """One run of the packaged app without a screen: loads dist/nudgewick/resources.rcc under a random prefix, as AppLoad does,
 taps with the mouse or a finger, and looks at what is there. Used by the tests and by tools."""
-import json, os, pathlib, sys, time
+import faulthandler, json, os, pathlib, sys, time
+faulthandler.dump_traceback_later(int(os.environ.get("WATCHDOG", 240)), exit=True)     # a test that hangs says where
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["QT_QUICK_BACKEND"] = "software"
 os.environ["QML_DISABLE_DISK_CACHE"] = "1"

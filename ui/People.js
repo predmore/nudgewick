@@ -43,17 +43,13 @@ function add(people, text, taken) {
 function rename(people, id, text) {
     return { list: people.list.map(function (p) { return p.id === id ? { id: id, name: cleanName(text) } : p }), next: people.next, active: people.active }
 }
-// Two copies of the list as one, `a` before `b`: whoever is in either is there. Nobody can be removed in the app, so someone
-// missing in one of them was lost by damage. A person of the other list under a number it has not given out yet is no new
-// person, but one with a damaged number.
-function merged(a, b) {
-    if (!a || !b) return a || b
-    function astray(p, other) { return number(p.id) >= other.next && other.list.some(function (q) { return q.name === p.name }) }
-    var sound = a.list.filter(function (p) { return !astray(p, b) })
-    var lost = b.list.filter(function (p) { return !person(a, p.id) && !astray(p, a) })
-    if (!lost.length && sound.length === a.list.length) return a
-    var list = sound.concat(lost).sort(function (p, q) { return number(p.id) - number(q.id) })
-    return { list: list, next: Math.max(a.next, b.next), active: person(a, b.active) ? a.active : b.active }
+// The list from a whole copy, when the other one, `odd`, is not as it was written. That is damage, or the work of version 1.0.0,
+// which knows no copy: whoever it has under a new number and a new name was added there.
+function recovered(whole, odd) {
+    var added = odd.list.filter(function (p) {
+        return number(p.id) === whole.next && !whole.list.some(function (q) { return q.name === p.name })
+    })
+    return added.length ? { list: whole.list.concat(added), next: whole.next + 1, active: added[0].id } : whole
 }
 function select(people, id) { return person(people, id) ? { list: people.list, next: people.next, active: id } : people }
 

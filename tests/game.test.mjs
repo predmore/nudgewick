@@ -142,16 +142,10 @@ test('a hint that was taken stays until something moves', () => {
   assert.deepEqual(plain(Game.undo(Game.parse(p, Game.text(Game.again(p, s))))), plain(s), 'also behind Start over')
   assert.equal(Game.parse(p, Game.text(s).replace(/"to":\d+/, '"to":99')).hint, undefined)
 })
-test('two damaged lists of people make a whole one', () => {
-  const all = { list: [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }, { id: 'p3', name: 'C' }], next: 4, active: 'p2' }
-  const some = People.parse('[{"id":"p1","name":"A"},{"id":"q2","name":"B"},{"id":"p3","name":"C"}]', 4, 'p2')
-  assert.equal(some.list.length, 2)
-  assert.deepEqual(plain(People.merged(some, all)), all); assert.deepEqual(plain(People.merged(all, some)), all)
-  assert.equal(People.merged(null, all), all); assert.equal(People.merged(all, null), all); assert.equal(People.merged(null, null), null)
-  const wrong = People.parse('[{"id":"p1","name":"A"},{"id":"p7","name":"B"},{"id":"p3","name":"C"}]', 4, 'p2')      // B under a number not given out yet
-  assert.deepEqual(plain(People.merged(wrong, all).list), all.list); assert.equal(People.merged(wrong, all).active, 'p2'); assert.equal(People.merged(all, wrong), all)
-  const added = People.add(all, 'D', () => false); assert.equal(People.merged(added, all), added); assert.deepEqual(plain(People.merged(all, added).list), plain(added.list))
-  const renamed = People.rename(all, 'p1', 'Z'); assert.equal(People.merged(renamed, all), renamed)
+test('an odd list of people adds nobody but who was added by the old version', () => {
+  const whole = { list: [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }], next: 3, active: 'p2' }, odd = ids => ({ list: ids.map(([id, name]) => ({ id, name })), next: 9, active: 'p1' })
+  for (const ids of [[['p2', 'A'], ['p2', 'B']], [['p1', 'A'], ['p999999', 'B']], [['p3', 'A'], ['p2', 'B']], [['p1', 'A']], [['p1', 'A'], ['p7', 'B']]]) assert.equal(People.recovered(whole, odd(ids)), whole, String(ids))
+  assert.deepEqual(plain(People.recovered(whole, odd([['p1', 'A'], ['p2', 'B'], ['p3', 'C']]))), { list: [...whole.list, { id: 'p3', name: 'C' }], next: 4, active: 'p3' })
 })
 test('a difficulty goes on where it was left, and the last puzzle is the last', () => {
   const solved = People.withResult(People.withLast(People.freshRecord(), 1, 999999), 1, 999999, [9, 1, 0])

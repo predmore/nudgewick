@@ -129,8 +129,7 @@ Item {
                         Rectangle { anchors.centerIn: parent; width: parent.width * 0.7; height: width; radius: width / 2; color: "white" } } }
             }
         }
-        // The bed's frame and its four posts stand above the neighbors, so home can be found while they lie on it; Wick lies
-        // over them. The frame runs on the lines between the cells, beside every face and between the eyes of a wide one.
+        // The bed's frame and its four posts stand above the neighbors, so home can be found while they lie on it. The frame runs on the lines between the cells, beside every face and between the eyes of a wide one.
         Repeater {
             model: board.puzzle && !board.solved ? 4 : 0
             Rectangle {
@@ -149,7 +148,10 @@ Item {
             Rectangle {
                 required property int index
                 readonly property real d: board.cell * 0.22
-                z: 1; width: d; height: d; radius: d / 2; color: "black"
+                // Over Wick too, who may stand half on the bed, but not in the middle of the face.
+                readonly property int wick: board.game ? board.game.at[Game.wick(board.puzzle)] : 0
+                readonly property bool nose: wick % board.columns + 1 === board.puzzle.home % board.columns + (index % 2 ? 2 : 0) && Math.floor(wick / board.columns) + 1 === Math.floor(board.puzzle.home / board.columns) + (index > 1 ? 2 : 0)
+                z: nose ? 1 : 3; width: d; height: d; radius: d / 2; color: "black"
                 readonly property real out: board.inset + board.cell * 0.045        // as far out as the frame
                 x: bed.x - out + (index % 2 ? bed.width + 2 * out - d : 0); y: bed.y - out + (index > 1 ? bed.height + 2 * out - d : 0)
                 Rectangle { anchors { fill: parent; margins: bed.line } radius: width / 2; color: Look.ROSE

@@ -181,7 +181,7 @@ Page {
         id: teach
         objectName: "teach"
         visible: page.learning && page.puzzle !== null; u: page.u; size: 42; display: true; color: "white"
-        text: page.moves === 0 ? "Tap blocks aside and bring Wick to the pink bed" : page.further && !page.tried ? "Tap it again to go farther" : "Bring Wick to the pink bed"
+        text: page.moves === 0 ? "Tap blocks aside and bring Wick to the pink bed" : page.further && !page.tried && !page.hint ? "Tap it again to go farther" : "Bring Wick to the pink bed"
         x: page.start; width: page.span - (page.wide ? 0 : page.end); y: page.above; height: page.teachH
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: page.wide ? Text.AlignTop : Text.AlignVCenter
         wrapMode: Text.WordWrap; fontSizeMode: Text.Fit; lineHeight: 1.1
