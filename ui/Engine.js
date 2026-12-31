@@ -24,20 +24,23 @@ var WIDTH = [1, 1, 2, 2, 1, 3]
 var HEIGHT = [1, 2, 1, 2, 3, 1]
 
 // ---- The difficulties. Their `id` is part of the seed: never change it.
-//   boards    [columns, rows, openings, stones], one is picked for each puzzle: the first two levels have the first one, and
-//             every three levels another one joins
+//   boards    [columns, rows, openings, stones], one is picked for each puzzle: the first two levels have the first one,
+//             every three levels another one joins, and after five the first one is left behind
 //   moves     the smallest number of moves asked for, [from, to], at the first level and at level `ramp` and later
 //   positions how many positions must be within reach, [from, to]: few make a puzzle that solves itself
 //   wide      how many positions may wait for their neighbors at a time. Where one move leads to ever more others, the big
 //             square gets home soon; a long way home is a narrow one. Giving up on wide boards early finds one ten times faster
 //   long      how many blocks of three cells there may be
+//   strides   how often the big square must move itself, at least
+//   trip      how many cells home is away, at least, across and down
+//   sample    how many boards that would do are looked at, to take the one that is most fun
 //   trip      how many cells home is away at least, across and down
 var TIERS = [
-    { id: 1, name: "Easy",   ramp: 20, boards: [[4, 4, 3, 0], [4, 4, 3, 1], [4, 5, 3, 2], [5, 4, 3, 2]], moves: [[3, 4], [8, 11]], positions: [20, 1500], wide: 200, long: 0, trip: 2 },
-    { id: 2, name: "Medium", ramp: 25, boards: [[4, 5, 2, 0], [4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2]], moves: [[10, 13], [17, 22]], positions: [60, 2000], wide: 80, long: 1, trip: 3 },
-    { id: 3, name: "Hard",   ramp: 30, boards: [[4, 5, 2, 0], [4, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 2]], moves: [[23, 27], [33, 40]], positions: [150, 2500], wide: 80, long: 1, trip: 3 },
-    { id: 4, name: "Expert", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [5, 6, 2, 3]], moves: [[40, 45], [50, 58]], positions: [250, 3000], wide: 80, long: 1, trip: 2 },
-    { id: 5, name: "Master", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [4, 6, 2, 2]], moves: [[58, 64], [66, 120]], positions: [400, 4000], wide: 100, long: 1, trip: 2 }
+    { id: 1, name: "Easy",   ramp: 12, boards: [[4, 4, 3, 0], [4, 5, 3, 2], [5, 4, 3, 2], [5, 5, 3, 4]], moves: [[4, 4], [8, 12]], positions: [20, 1500], wide: 200, long: 0, strides: 2, sample: 5, trip: 2 },
+    { id: 2, name: "Medium", ramp: 25, boards: [[4, 5, 3, 2], [4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2]], moves: [[9, 11], [17, 22]], positions: [60, 2500], wide: 160, long: 1, strides: 3, sample: 3, trip: 3 },
+    { id: 3, name: "Hard",   ramp: 30, boards: [[4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2], [4, 6, 2, 2]], moves: [[22, 26], [32, 40]], positions: [150, 2500], wide: 100, long: 1, strides: 4, sample: 2, trip: 2 },
+    { id: 4, name: "Expert", ramp: 30, boards: [[4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [5, 6, 2, 3]], moves: [[38, 44], [48, 58]], positions: [250, 3000], wide: 90, long: 1, strides: 5, sample: 1, trip: 2 },
+    { id: 5, name: "Master", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [4, 6, 2, 2]], moves: [[55, 61], [62, 110]], positions: [400, 4000], wide: 100, long: 1, strides: 6, sample: 1, trip: 2 }
 ]
 function tier(id) { return TIERS[id - 1] }
 // The range of moves for a level: it rises evenly up to the level `ramp`.
@@ -182,15 +185,29 @@ Walk.prototype.pieces = function (n) {
         if (this.positions[n * KINDS + k] & 1 << c) out.push({ kind: k, at: c })
     return out
 }
-// How many moves every position is away from the nearest one with the big square at home: { moves, order }, nearest first.
+// How many moves every position is away from the nearest one with the big square at home, and what the way is like:
+//   order    the positions, nearest first
+//   moves    of each position, the moves it needs
+//   strides  how often the big square itself moves, on the shortest way where it moves most
+//   forks    how often there is more than one good next move, on the shortest way where that is so most
 Walk.prototype.distances = function (home) {
     var moves = new Int32Array(this.count).fill(-1), order = new Int32Array(this.count), n = 0
+    var strides = new Int32Array(this.count), forks = new Int32Array(this.count), ways = new Int32Array(this.count)
     for (var i = 0; i < this.count; i++) if (this.big(i) === home) { moves[i] = 0; order[n++] = i }
-    for (var q = 0; q < n; q++) for (var l = this.first[order[q]], end = this.first[order[q] + 1]; l < end; l++) {
-        var to = this.links[l]
-        if (moves[to] < 0) { moves[to] = moves[order[q]] + 1; order[n++] = to }
+    for (var q = 0; q < n; q++) {
+        var from = order[q], next = moves[from] + 1, big = this.positions[from * KINDS + BIG]
+        if (ways[from] > 1) forks[from]++       // all the ways to here are known by now
+        for (var l = this.first[from], end = this.first[from + 1]; l < end; l++) {
+            var to = this.links[l]
+            if (moves[to] < 0) { moves[to] = next; order[n++] = to }
+            if (moves[to] !== next) continue
+            var stride = strides[from] + (this.positions[to * KINDS + BIG] !== big ? 1 : 0)
+            if (stride > strides[to]) strides[to] = stride
+            if (forks[from] > forks[to]) forks[to] = forks[from]
+            ways[to]++
+        }
     }
-    return { moves: moves, order: order }
+    return { moves: moves, order: order, strides: strides, forks: forks }
 }
 
 // ---- Making a puzzle, a piece of the work at a time: call work(n) until `puzzle` is there. The pieces' size does not matter
@@ -200,11 +217,15 @@ function Maker(tierId, level) {
     this.level = level
     this.roll = dice(tierId, level)
     this.range = range(this.tier, level)
-    this.size = this.tier.boards[this.roll(Math.min(this.tier.boards.length, 1 + Math.floor(level / 3)))]
+    var known = Math.min(this.tier.boards.length, 1 + Math.floor(level / 3)), left = level > 5 ? 1 : 0
+    this.size = this.tier.boards[left + this.roll(known - left)]
     this.walk = null                    // the board at hand
     this.homes = null                   // places for the big square that have not been looked at, once all positions are known
     this.room = new Walk(board(this.size[0], this.size[1]), this.tier.positions[1], this.tier.wide)
     this.puzzle = null
+    this.found = null                   // the best so far, and how good it is
+    this.joy = 0
+    this.boards = 0                     // how many boards had something to offer
     this.tries = 0
     this.looked = 0
 }
@@ -216,15 +237,34 @@ Maker.prototype.work = function (n) {
         else if (w.next < w.count) { this.looked++; n--; if (!w.advance()) this.walk = null }
         else if (!this.homes) this.homes = this.places()
         else if (this.homes.length) { this.choose(this.homes.splice(this.roll(this.homes.length), 1)[0]); n -= w.count >> 3 }
-        else this.walk = null
+        else {
+            if (this.good && ++this.boards === this.tier.sample) this.puzzle = this.found
+            this.walk = null
+        }
     }
     return this.puzzle
 }
-// Step 1: a board full of blocks but for the openings.
+// Step 1. Levels near each other should not be the same puzzle, or its mirror image. So each takes blocks and stones that
+// the eleven before it do not: those stay the same however they are slid or mirrored. Where there seem to be none that make
+// a puzzle, after a number of boards, any will do.
+var APART = 12, PATIENCE = 150
 Maker.prototype.begin = function () {
-    var roll = this.roll, size = this.size
-    this.tries++; this.homes = null; this.walk = this.room
-    var b = this.walk.board, free = (1 << b.cells) - 1, pieces = [], i, at
+    this.tries++; this.homes = null; this.walk = this.room; this.good = false
+    var picky = this.tries <= PATIENCE ? 60 : 0
+    do var pieces = this.fill(); while (picky-- > 0 && this.likeness(pieces) % APART !== this.level % APART)
+    this.walk.start(pieces, this.stones)
+}
+Maker.prototype.likeness = function (pieces) {
+    var b = this.walk.board, sum = pieces.reduce(function (n, p) { return n + [1, 3, 5, 0, 7, 9][p.kind] }, 0)
+    for (var c = 0; c < b.cells; c++) if (this.stones & 1 << c) {
+        var x = c % b.columns, y = (c - x) / b.columns
+        sum += 2 * Math.min(x, b.columns - 1 - x) + 5 * Math.min(y, b.rows - 1 - y)
+    }
+    return sum
+}
+// A board full of blocks but for the openings.
+Maker.prototype.fill = function () {
+    var roll = this.roll, size = this.size, b = this.walk.board, free = (1 << b.cells) - 1, pieces = [], i, at
     function fits(kind, at) { var c = b.cover[kind * 32 + at]; return c !== 0 && (c & ~free) === 0 }
     function somewhere(kind) { do at = roll(b.cells); while (!fits(kind, at)); return at }
     function put(kind, at) { pieces.push({ kind: kind, at: at }); free &= ~b.cover[kind * 32 + at] }
@@ -240,7 +280,7 @@ Maker.prototype.begin = function () {
         else { kinds = [TALL, WIDE].filter(function (k) { return fits(k, at) }); if (roll(100) >= paired) kinds = [] }
         put(kinds.length ? kinds[roll(kinds.length)] : SINGLE, at)
     }
-    this.walk.start(pieces, this.stones)
+    return pieces
 }
 // Every place the big square can get to; none when the board is not worth a closer look.
 Maker.prototype.places = function () {
@@ -250,20 +290,25 @@ Maker.prototype.places = function () {
     for (var c = 0; c < w.board.cells; c++) if (seen & 1 << c) out.push(c)
     return out.length > 1 ? out : []
 }
-// Steps 3 and 4 for one home.
+// Steps 3 and 4 for one home: remembers the best start there is for it, if it beats those of the other homes and boards.
 Maker.prototype.choose = function (home) {
-    var w = this.walk, roll = this.roll, least = this.range[0], most = this.range[1], columns = w.board.columns
+    var w = this.walk, roll = this.roll, least = this.range[0], most = this.range[1], columns = w.board.columns, i
     var d = w.distances(home), far = d.moves[d.order[w.count - 1]]
     if (far < least) return
     // Not always the hardest position there is: boards that are much alike should not give the same puzzle.
-    var asked = least + roll(Math.min(far, most) - least + 1), starts = []
-    for (var i = 0; i < w.count; i++) {
-        if (d.moves[i] !== asked) continue
-        var b = w.big(i), away = Math.abs(b % columns - home % columns) + Math.abs(Math.floor(b / columns) - Math.floor(home / columns))
-        if (away >= this.tier.trip) starts.push(i)
+    var asked = least + roll(Math.min(far, most) - least + 1), starts = [], best = 0
+    for (i = 0; i < w.count; i++) {
+        if (d.moves[i] !== asked || d.strides[i] < this.tier.strides) continue
+        var b = w.big(i), trip = Math.abs(b % columns - home % columns) + Math.abs(Math.floor(b / columns) - Math.floor(home / columns))
+        if (trip < this.tier.trip) continue
+        var joy = 3 * d.strides[i] + 4 * trip + d.forks[i]
+        starts.push([i, joy]); if (joy > best) best = joy
     }
-    if (!starts.length) return
-    this.puzzle = { tier: this.tier.id, level: this.level, columns: columns, rows: w.board.rows, stones: this.stones, home: home, par: asked, pieces: w.pieces(starts[roll(starts.length)]) }
+    this.good = this.good || starts.length > 0
+    if (!starts.length || best <= this.joy) return
+    starts = starts.filter(function (s) { return s[1] >= best - 1 })
+    this.joy = best
+    this.found = { tier: this.tier.id, level: this.level, columns: columns, rows: w.board.rows, stones: this.stones, home: home, par: asked, pieces: w.pieces(starts[roll(starts.length)][0]) }
 }
 function make(tierId, level) { var m = new Maker(tierId, level); while (!m.work(100000)) { } return m.puzzle }
 

@@ -47,6 +47,18 @@ function fewest(p) {
   return -1
 }
 
+// The same text for a puzzle and its mirror images.
+function alike(p) {
+  const W = p.columns, H = p.rows, looks = []
+  for (const right of [false, true]) for (const down of [false, true]) {
+    const at = (c, w, h) => (down ? H - h - Math.floor(c / W) : Math.floor(c / W)) * W + (right ? W - w - c % W : c % W)
+    const things = p.pieces.map(q => q.kind + ':' + at(q.at, Engine.WIDTH[q.kind], Engine.HEIGHT[q.kind]))
+    for (let c = 0; c < W * H; c++) if (p.stones >> c & 1) things.push('x:' + at(c, 1, 1))
+    looks.push([W, at(p.home, 2, 2), ...things.sort()].join())
+  }
+  return looks.sort()[0]
+}
+
 for (const t of tiers) {
   test(t.name + ': released puzzles never change', () => {
     assert.equal(locked.edition, Engine.EDITION)
@@ -76,6 +88,18 @@ for (const t of tiers) {
       assert.deepEqual(plain(Engine.parse(t.id, level, Engine.text(p))), plain(p))
     }
     assert.ok(seen.size >= 59, `${60 - seen.size} of 60 puzzles are not new`)
+  })
+  test(t.name + ': levels near each other are not alike, not even mirrored, and the big square has a way to go', () => {
+    const seen = new Map()
+    for (let level = 1; level <= 60; level++) {
+      const p = Engine.make(t.id, level), look = alike(p)
+      assert.ok(!(level - seen.get(look) < 12), `${t.name} ${level} is ${seen.get(look)} again`)
+      seen.set(look, level)
+      const w = new Engine.Walk(Engine.board(p.columns, p.rows), t.positions[1])
+      w.start(p.pieces, p.stones)
+      while (w.next < w.count) assert.ok(w.advance())
+      assert.ok(w.count >= t.positions[0]); assert.ok(w.distances(p.home).strides[0] >= t.strides)
+    }
   })
   test(t.name + ': how the work is divided does not matter', () => {
     for (const level of [1, 7]) {

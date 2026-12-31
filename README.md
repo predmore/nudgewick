@@ -8,20 +8,20 @@
 
 Nudgewick is a village where everybody is asleep, except Wick, the big red one. Wick wants to go home to the pink rug, and the
 neighbors lie in the way. Tap a block and it slides into the opening beside it. That is all there is to learn, and some of
-these puzzles take more than a hundred moves.
+these puzzles take a hundred moves.
 
 - **Puzzles without end.** Five difficulties, 999,999 puzzles in each. None is stored: the tablet makes each one when you open it.
-- **The same for everyone.** Hard 12 is the same puzzle on every tablet, for ever. Compare it with a friend.
-- **Always solvable, always measured.** Every puzzle says the fewest moves it can be done in. That is proven, not guessed.
-- **Several people, one tablet.** Everyone has their own solved puzzles, stars and unfinished games, and the best result of the household is shown on each puzzle.
-- **Hints** show the next move of a shortest way home, from wherever you are.
-- **Saved after every move.** Close it whenever you like. Undo goes back to the start, even next week.
+- **The same for everyone.** Hard 12 is the same puzzle on every tablet, for ever. Dare a friend.
+- **Too easy?** Harder is one tap away, and so is easier. Nothing is locked.
+- **Always solvable.** That is proven when a puzzle is made. A hint shows the next step of a shortest way home, from wherever you are.
+- **Several people, one tablet.** Everyone has their own stars and their own unfinished puzzles.
+- **Saved after every move.** Close it whenever you like.
 - **Made for paper.** Flat, strong colors and heavy lines for the color panel. No animation, no timer, no network, no ads. A move redraws the block and little else.
 
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/showcase/home.webp" alt="The first screen with the puzzle to go on with and five difficulties"><br><b>Go on where you left off,</b> or pick a difficulty.</td>
-    <td width="50%" align="center"><img src="docs/showcase/expert.webp" alt="An Expert puzzle with stones"><br><b>Stones never move.</b> Expert 14 takes at least 49 moves.</td>
+    <td width="50%" align="center"><img src="docs/showcase/expert.webp" alt="An Expert puzzle with stones"><br><b>Stones never move.</b> The neighbors do.</td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/showcase/levels.webp" alt="The puzzles of one difficulty, with stars"><br><b>Nothing is locked.</b> Go to any number.</td>
@@ -33,20 +33,10 @@ these puzzles take more than a hundred moves.
 
 ## How to play
 
-- **Tap a block** and it slides into the opening beside it. **Tap it again** and it goes on to the next place it can reach, and at last back to where it was.
-- Or **stroke** a block in the direction it should go, or **tap an opening** that one of the dots marks.
-- **A move is one block**, however far it slides before you touch another one.
-- **Stars**: three for the fewest possible moves without a hint, two for up to half as many again, one for getting Wick home at all.
-
-| | Fewest moves | Boards |
-|---|---|---|
-| Easy | 3 to 11 | 4 x 4 and 4 x 5, three openings |
-| Medium | 10 to 22 | 4 x 5 and 5 x 5, from here on two openings |
-| Hard | 23 to 40 | up to 4 x 6 |
-| Expert | 40 to 58 | up to 5 x 6 |
-| Master | 58 to 120 | up to 5 x 5 and 4 x 6 |
-
-Within a difficulty the first puzzles are the gentlest; after 20 to 30 of them it stays at its full height.
+- **Tap a block** and it slides into the opening beside it. Tap it again and it goes on to the next place it can reach, and at last back.
+- Or **swipe** it in the direction it should go, or tap an opening with a dot.
+- **Bring Wick to the pink rug.** Its corners show through when somebody lies on it. Black stones never move.
+- **Fewer moves, more stars.** Three stars are for a perfect way home without a hint.
 
 ## Install
 
@@ -93,10 +83,24 @@ Then, in [`ui/Engine.js`](ui/Engine.js):
 2. Walk through every position that can be reached from there, usually some hundreds or thousands. Give up early when there are too many: a board where everything
    moves freely is easy, and slow to search.
 3. Pick a home for Wick and count, from all solved positions backwards, how many moves each position needs.
-4. Start from a position that needs as many moves as this level asks for. If there is none, go back to 1.
+4. Start from a position that needs as many moves as this level asks for. Prefer those where Wick has far to go, moves often, and where
+   there is more than one good way on. If there is none, go back to 1.
 
-So a puzzle can always be solved, and its smallest number of moves comes with it. Hints use the same walk from where you are. In the first
-1,000 puzzles of each difficulty, 95 to 99 of 100 are unlike any other of them.
+A move is one block, however far it slides before another one is touched. This is how many the difficulties ask for, at the least; the first
+puzzles of each are the gentlest, and after 20 to 30 it stays at its full height:
+
+| | Moves | Boards |
+|---|---|---|
+| Easy | 4 to 12 | 4 x 4 to 5 x 5, three openings |
+| Medium | 9 to 22 | 4 x 5 and 5 x 5, soon only two openings |
+| Hard | 22 to 40 | up to 4 x 6 |
+| Expert | 38 to 58 | up to 5 x 6 |
+| Master | 55 to 110 | up to 5 x 5 and 4 x 6 |
+
+The game does not show these numbers. It gives three stars for the smallest number, two for up to half as many again, and one for getting home at all.
+
+So a puzzle can always be solved, and its smallest number of moves comes with it. Hints use the same walk from where you are. Levels
+near each other are never the same puzzle, not even mirrored; of the first 200 of each difficulty, 196 or more are unlike any other of them.
 
 `tests/puzzles.json` holds 34 puzzles of each difficulty. The tests check that they never change, in two JavaScript engines, and an
 independent solver confirms their smallest numbers of moves.
