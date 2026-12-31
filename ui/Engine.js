@@ -39,8 +39,8 @@ var TIERS = [
     { id: 1, name: "Easy",   ramp: 12, boards: [[4, 4, 3, 0], [4, 5, 3, 2], [5, 4, 3, 2], [5, 5, 3, 4]], moves: [[4, 4], [8, 12]], positions: [20, 1500], wide: 200, long: 0, strides: 2, sample: 5, trip: 2 },
     { id: 2, name: "Medium", ramp: 25, boards: [[4, 5, 3, 2], [4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2]], moves: [[9, 11], [17, 22]], positions: [60, 2500], wide: 160, long: 1, strides: 3, sample: 3, trip: 3 },
     { id: 3, name: "Hard",   ramp: 30, boards: [[4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2], [4, 6, 2, 2]], moves: [[22, 26], [32, 40]], positions: [150, 2500], wide: 100, long: 1, strides: 4, sample: 2, trip: 2 },
-    { id: 4, name: "Expert", ramp: 30, boards: [[4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [5, 6, 2, 3]], moves: [[38, 44], [48, 58]], positions: [250, 3000], wide: 90, long: 1, strides: 5, sample: 1, trip: 2 },
-    { id: 5, name: "Master", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [4, 6, 2, 2]], moves: [[55, 61], [62, 110]], positions: [400, 4000], wide: 100, long: 1, strides: 6, sample: 1, trip: 2 }
+    { id: 4, name: "Expert", ramp: 30, boards: [[4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [5, 6, 2, 3]], moves: [[38, 44], [48, 58]], positions: [250, 3000], wide: 90, long: 1, strides: 5, sample: 2, trip: 2 },
+    { id: 5, name: "Master", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [4, 6, 2, 2]], moves: [[55, 60], [64, 84]], positions: [400, 4000], wide: 100, long: 1, strides: 6, sample: 2, trip: 2 }
 ]
 function tier(id) { return TIERS[id - 1] }
 // The range of moves for a level: it rises evenly up to the level `ramp`.
@@ -238,7 +238,7 @@ Maker.prototype.work = function (n) {
         else if (!this.homes) this.homes = this.places()
         else if (this.homes.length) { this.choose(this.homes.splice(this.roll(this.homes.length), 1)[0]); n -= w.count >> 3 }
         else {
-            if (this.good && ++this.boards === this.tier.sample) this.puzzle = this.found
+            if (this.good && ++this.boards === this.tier.sample) this.puzzle = mirrored(this.found, this.level % 2 === 0, this.level % 4 > 1)
             this.walk = null
         }
     }
@@ -298,10 +298,10 @@ Maker.prototype.choose = function (home) {
     // Not always the hardest position there is: boards that are much alike should not give the same puzzle.
     var asked = least + roll(Math.min(far, most) - least + 1), starts = [], best = 0
     for (i = 0; i < w.count; i++) {
-        if (d.moves[i] !== asked || d.strides[i] < this.tier.strides) continue
+        if (d.moves[i] !== asked || d.strides[i] < this.tier.strides || (this.level > 2 && d.forks[i] === 0)) continue
         var b = w.big(i), trip = Math.abs(b % columns - home % columns) + Math.abs(Math.floor(b / columns) - Math.floor(home / columns))
         if (trip < this.tier.trip) continue
-        var joy = 3 * d.strides[i] + 4 * trip + d.forks[i]
+        var joy = 5 * d.strides[i] + 4 * trip + d.forks[i]
         starts.push([i, joy]); if (joy > best) best = joy
     }
     this.good = this.good || starts.length > 0
@@ -309,6 +309,17 @@ Maker.prototype.choose = function (home) {
     starts = starts.filter(function (s) { return s[1] >= best - 1 })
     this.joy = best
     this.found = { tier: this.tier.id, level: this.level, columns: columns, rows: w.board.rows, stones: this.stones, home: home, par: asked, pieces: w.pieces(starts[roll(starts.length)][0]) }
+}
+// The same puzzle seen in a mirror, so that home is in another corner from one level to the next.
+function mirrored(p, right, down) {
+    function at(cell, width, height) {
+        var x = cell % p.columns, y = (cell - x) / p.columns
+        return (down ? p.rows - height - y : y) * p.columns + (right ? p.columns - width - x : x)
+    }
+    var stones = 0
+    for (var c = 0; c < p.columns * p.rows; c++) if (p.stones & 1 << c) stones |= 1 << at(c, 1, 1)
+    var pieces = p.pieces.map(function (q) { return { kind: q.kind, at: at(q.at, WIDTH[q.kind], HEIGHT[q.kind]) } }).sort(function (a, b) { return a.at - b.at })
+    return { tier: p.tier, level: p.level, columns: p.columns, rows: p.rows, stones: stones, home: at(p.home, 2, 2), par: p.par, pieces: pieces }
 }
 function make(tierId, level) { var m = new Maker(tierId, level); while (!m.work(100000)) { } return m.puzzle }
 

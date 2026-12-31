@@ -8,7 +8,7 @@
 
 Nudgewick is a village where everybody is asleep, except Wick, the big red one. Wick wants to go home to the pink rug, and the
 neighbors lie in the way. Tap a block and it slides into the opening beside it. That is all there is to learn, and some of
-these puzzles take a hundred moves.
+these puzzles take eighty moves.
 
 - **Puzzles without end.** Five difficulties, 999,999 puzzles in each. None is stored: the tablet makes each one when you open it.
 - **The same for everyone.** Hard 12 is the same puzzle on every tablet, for ever. Dare a friend.
@@ -85,6 +85,7 @@ Then, in [`ui/Engine.js`](ui/Engine.js):
 3. Pick a home for Wick and count, from all solved positions backwards, how many moves each position needs.
 4. Start from a position that needs as many moves as this level asks for. Prefer those where Wick has far to go, moves often, and where
    there is more than one good way on. If there is none, go back to 1.
+5. Mirror it, so that home is in another corner from one level to the next.
 
 A move is one block, however far it slides before another one is touched. This is how many the difficulties ask for, at the least; the first
 puzzles of each are the gentlest, and after 20 to 30 it stays at its full height:
@@ -95,12 +96,12 @@ puzzles of each are the gentlest, and after 20 to 30 it stays at its full height
 | Medium | 9 to 22 | 4 x 5 and 5 x 5, soon only two openings |
 | Hard | 22 to 40 | up to 4 x 6 |
 | Expert | 38 to 58 | up to 5 x 6 |
-| Master | 55 to 110 | up to 5 x 5 and 4 x 6 |
+| Master | 55 to 84 | up to 5 x 5 and 4 x 6 |
 
 The game does not show these numbers. It gives three stars for the smallest number, two for up to half as many again, and one for getting home at all.
 
 So a puzzle can always be solved, and its smallest number of moves comes with it. Hints use the same walk from where you are. Levels
-near each other are never the same puzzle, not even mirrored; of the first 200 of each difficulty, 196 or more are unlike any other of them.
+near each other are never the same puzzle, not even mirrored; of the first 150 of each difficulty, 148 or more are unlike any other of them.
 
 `tests/puzzles.json` holds 34 puzzles of each difficulty. The tests check that they never change, in two JavaScript engines, and an
 independent solver confirms their smallest numbers of moves.

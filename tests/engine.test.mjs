@@ -90,7 +90,7 @@ for (const t of tiers) {
     assert.ok(seen.size >= 59, `${60 - seen.size} of 60 puzzles are not new`)
   })
   test(t.name + ': levels near each other are not alike, not even mirrored, and the big square has a way to go', () => {
-    const seen = new Map()
+    const seen = new Map(), homes = new Set()
     for (let level = 1; level <= 60; level++) {
       const p = Engine.make(t.id, level), look = alike(p)
       assert.ok(!(level - seen.get(look) < 12), `${t.name} ${level} is ${seen.get(look)} again`)
@@ -98,8 +98,11 @@ for (const t of tiers) {
       const w = new Engine.Walk(Engine.board(p.columns, p.rows), t.positions[1])
       w.start(p.pieces, p.stones)
       while (w.next < w.count) assert.ok(w.advance())
-      assert.ok(w.count >= t.positions[0]); assert.ok(w.distances(p.home).strides[0] >= t.strides)
+      const d = w.distances(p.home)
+      assert.ok(w.count >= t.positions[0]); assert.ok(d.strides[0] >= t.strides); assert.ok(level <= 2 || d.forks[0] > 0, 'a single corridor')
+      if (level > 56) homes.add(p.home)
     }
+    assert.ok(homes.size > 1, 'home is always in the same place')
   })
   test(t.name + ': how the work is divided does not matter', () => {
     for (const level of [1, 7]) {
