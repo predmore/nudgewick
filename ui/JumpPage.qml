@@ -36,7 +36,7 @@ Page {
     readonly property real one: wall * keyK
     readonly property real floorH: wall * floorK
     readonly property real frontY: edge - floors * floorH - wall * 0.05     // the top of the front
-    readonly property real line: Math.max(2, Math.round(5 * u), wide ? 0 : Math.round(wall * 0.012))
+    readonly property real line: Math.max(2, Math.round(5 * u), Math.round(wall * (wide ? 0.008 : 0.012)))
     readonly property real wallX: ui.margin + (room - wall) / 2
     ground: edge
     clear: [Qt.rect(wallX - wall * (eavesK - 1) / 2, frontY - wall * roofK, wall * eavesK, height)]

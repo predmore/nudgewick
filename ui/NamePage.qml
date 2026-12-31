@@ -61,9 +61,9 @@ Page {
             sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
         }
         Rectangle {
-            y: field.roofH - 3 * page.u; width: parent.width; height: field.front + 3 * page.u; radius: 22 * page.u; color: "white"
-            Rectangle { x: 3 * page.u; y: x; width: parent.width - 2 * x; height: parent.height - x; radius: 20 * page.u; color: "black"
-                Rectangle { x: field.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x; radius: 20 * page.u - x; color: "white" } }
+            y: field.roofH - 3 * page.u; width: parent.width; height: field.front + 3 * page.u; radius: 34 * page.u; color: "white"
+            Rectangle { x: 3 * page.u; y: x; width: parent.width - 2 * x; height: parent.height - x; radius: 32 * page.u; color: "black"
+                Rectangle { x: field.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x; radius: 32 * page.u - x; color: "white" } }
         }
         Rectangle {     // the window, lit, with the owner looking out
             id: pane
@@ -72,12 +72,12 @@ Page {
             Avatar { id: face; person: field.person; width: parent.width * 0.72; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: field.line }
         }
         Rectangle {     // the plate the name is painted on
-            x: pane.x + pane.width + field.width * 0.03; y: field.roofH + (field.front - height) / 2; width: field.width - x - field.width * 0.04; height: field.width * 0.18; radius: 18 * page.u; color: "black"
+            x: pane.x + pane.width + field.width * 0.03; y: field.roofH + (field.front - height) / 2; width: field.width - x - field.width * 0.04; height: field.width * 0.18; radius: 30 * page.u; color: "black"
             Rectangle { x: field.line; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x - 7 * page.u; radius: parent.radius - x; color: Look.SAND }
             Icon { name: "brush"; width: Math.min(parent.height * 0.62, 90 * page.u); x: parent.width - width - 16 * page.u; anchors { verticalCenter: parent.verticalCenter; verticalCenterOffset: -4 * page.u } }
             Label {
                 objectName: "typed"; u: page.u; size: page.roomy ? 92 : 60; display: true; text: page.typed || "Name"; color: page.typed ? "black" : Look.FADED
-                x: 24 * page.u; width: parent.width - x - Math.min(parent.height * 0.62, 90 * page.u) - 30 * page.u; height: parent.height - 7 * page.u
+                x: field.line + 26 * page.u; width: parent.width - x - Math.min(parent.height * 0.62, 90 * page.u) - 30 * page.u; height: parent.height - 7 * page.u
                 Rectangle { x: page.typed ? Math.min(parent.contentWidth + 6 * page.u, parent.width) : -10 * page.u; width: Math.max(2, 5 * page.u); height: parent.height * 0.6; anchors.verticalCenter: parent.verticalCenter; color: "black" }     // a still cursor
             }
         }
