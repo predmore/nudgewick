@@ -213,7 +213,7 @@ def way():
 
 # name: (drawing, with a white rim, variants)
 PICTURES = {"lantern": (lantern, True, ("", "-off")), "broom": (broom, True, ("", "-off")), "steps": (steps, True, ("", "-off")),
-            "hill": (hill, False, ("", "-white")), "brush": (brush, False, ("", "-white")), "moon": (moon, False, ("",)),
+            "hill": (hill, False, ("", "-white")), "brush": (brush, True, ("", "-white")), "moon": (moon, False, ("",)),
             "sparkle": (sparkle, False, ("",)), "tuft": (tuft, False, ("",))}
 
 
@@ -263,21 +263,22 @@ def roofs():
 
 def gables():
     """The roof of a house in the street, in every color of ui/Look.js: steeper than the board's, 1.2 wide and 0.62 high
-    to a house 1 wide. Drawn as large as the largest house, the one where a new name is painted."""
-    k = 1200
-    for color in ("#00be00", "#009aff", "#ffff00", "#ff7600", "#ff0000", "#a1ffcb", "#0057ff", "#992aff", "#ff8dd6", "#ffd473"):
+    to a house 1 wide. Heavy lines for the small houses in the street, and `thin` ones, that go with the lines of their
+    walls, for the large houses: as large as the one where a new name is painted."""
+    colors = ("#009aff", "#ffff00", "#ff7600", "#ff0000", "#a1ffcb", "#0057ff", "#992aff", "#ff8dd6", "#ffd473", "#00be00")
+    for color, name, k, rim, ink in [(c, "gable", 500, 0.07, 0.035) for c in colors] + [(c, "gable-thin", 1200, 0.028, 0.014) for c in colors]:
         image = QImage(round(1.2 * k), round(0.62 * k), QImage.Format_ARGB32_Premultiplied)
         image.fill(Qt.transparent)
         p = QPainter(image)
         p.setRenderHint(QPainter.Antialiasing)
         p.scale(k, k)
-        for pen, fill in ((QPen(Qt.white, 0.07, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), Qt.white), (QPen(Qt.black, 0.035, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), QColor(color))):
+        for pen, fill in ((QPen(Qt.white, rim, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), Qt.white), (QPen(Qt.black, ink, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin), QColor(color))):
             p.setPen(pen); p.setBrush(fill)
             p.drawRoundedRect(QRectF(0.78, 0.05, 0.15, 0.4), 0.03, 0.03)
             gable = line((0.045, 0.575), (0.6, 0.05), (1.155, 0.575)); gable.closeSubpath()
             p.drawPath(gable)
         p.end()
-        small(image).save(str(ROOT / f"ui/icons/gable-{color[1:]}.png"))
+        small(image).save(str(ROOT / f"ui/icons/{name}-{color[1:]}.png"))
 
 
 def app_icon():

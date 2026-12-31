@@ -16,6 +16,15 @@ Item {
     readonly property var lean: [0, 0.07, -0.05, 0.09, -0.03, 0.06]
     height: roofTop + floors * floorH
 
+    Repeater {          // a white rim around the floors, to be seen against the night, behind everything
+        model: house.floors
+        Rectangle {
+            required property int index
+            readonly property real rim: house.line * 0.7
+            x: (house.crooked ? house.lean[index] * house.width : 0) - rim; y: house.height - (index + 1) * house.floorH - rim; width: house.width + 2 * rim; height: house.floorH + house.line + 2 * rim
+            radius: house.width * 0.07 + rim; color: "white"
+        }
+    }
     Image {
         source: "icons/gable-" + Look.tier(house.tier).slice(1) + ".png"; width: house.width * 1.2; height: house.width * 0.62
         x: -house.width * 0.1 + (house.crooked ? house.lean[house.floors - 1] * house.width : 0); y: 0

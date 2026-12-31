@@ -53,11 +53,11 @@ Page {
         readonly property real roofH: width * pitch
         readonly property real room: page.height - y - page.keysH - 30 * page.u      // above the keys
         readonly property real front: Math.min(width * 0.42, Math.max(width * 0.3, room - roofH))       // taller where there is room, the window and plate in its middle
-        readonly property real line: Math.max(2, Math.round(5 * page.u))
+        readonly property real line: Math.max(2, Math.round(5 * page.u), pitch > 0 ? Math.round(width * 0.012) : 0)
         // As large as the room above the keys allows: the keys need about four rows of their own size.
         width: Math.min((page.width - 2 * page.ui.margin) / 1.2, (page.height - field.y - page.keysH - 30 * page.u) / (pitch + 0.3)); x: (page.width - width) / 2; y: page.ui.header + (page.cramped ? 0 : 60 * page.u); height: roofH + front
         Image {
-            visible: field.pitch > 0; source: "icons/gable-" + Look.person(field.person).slice(1) + ".png"; width: field.width * 1.2; height: field.width * 0.62; x: -field.width * 0.1; y: 0      // in its true proportions
+            visible: field.pitch > 0; source: "icons/gable-thin-" + Look.person(field.person).slice(1) + ".png"; width: field.width * 1.2; height: field.width * 0.62; x: -field.width * 0.1; y: 0      // in its true proportions
             sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
         }
         Rectangle {

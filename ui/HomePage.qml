@@ -57,7 +57,7 @@ Item {
     Rectangle { z: -3; visible: !page.wide; x: page.hillX - page.hillR; y: page.crest; width: 2 * page.hillR; height: width; radius: page.hillR; color: Look.GREEN }
     Image {             // the way from Wick's house down to the street
         z: -1; visible: !page.wide && !page.tight; source: "icons/path.png"
-        height: page.road - page.crest + 24 * page.u; width: height * 0.689; x: page.hillX - width * 0.58; y: page.crest - 20 * page.u
+        height: page.road - page.crest + 21 * page.u; width: height * 0.689; x: page.hillX - width * 0.58; y: page.crest - 20 * page.u
         sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
     }
     Item {
@@ -88,11 +88,11 @@ Item {
             Btn {
                 objectName: "continue"; u: page.u; primary: true; display: true; size: 46; text: page.begun ? "Continue" : "Play"; point: 1
                 width: board.w; height: 110 * page.u; y: board.upper + 116 * page.u + 26 * page.u
-                post: page.hillAt(card.x + board.x + (width - height / 2) / 2) - card.y - y - height + 16 * page.u      // its foot in the hill, where it stands
+                post: page.hillAt(card.x + board.x + width / 2) - card.y - y - height + 16 * page.u      // its foot in the hill, where it stands
                 onClicked: page.play(page.offer.tier, page.offer.level)
             }
             Rectangle {     // the post between the two signs
-                color: "black"; width: Math.max(8, 22 * page.u); x: (board.w - 55 * page.u - width) / 2
+                color: "black"; width: Math.max(8, 22 * page.u); x: (board.w - width) / 2
                 y: board.upper + 116 * page.u - 4 * page.u; height: 34 * page.u
                 Rectangle { x: Math.max(2, Math.round(4 * page.u)); width: parent.width - 2 * x; height: parent.height; color: Look.SAND }
             }

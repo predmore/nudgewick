@@ -68,38 +68,39 @@ Page {
             readonly property bool empty: modelData.id === ""
             readonly property bool me: modelData.id === page.store.people.active
             readonly property real wall: Math.min(width * 0.72, 760 * page.u, (height - 24 * page.u) / 1.25)
-            readonly property real line: Math.max(2, Math.round(4 * page.u))
+            readonly property real line: Math.max(2, Math.round(4 * page.u), Math.round(wall * 0.012))
             readonly property int row: Math.floor(index / page.columns)
             x: page.ui.margin + index % page.columns * (page.one + page.gap); y: page.low - page.tall - (page.rows - 1 - row) * (page.tall + page.gap); width: page.one; height: page.tall
 
             // the house
             Item {
                 id: house
-                x: (card.width - card.wall) / 2 - (card.empty ? 0 : card.width * 0.06); width: card.wall; height: card.wall * 1.25; y: card.height - 24 * page.u - height
+                x: (card.width - card.wall) / 2 - card.width * 0.06; width: card.wall; height: card.wall * 1.25; y: card.height - 24 * page.u - height
                 Image {
-                    source: "icons/gable-" + (card.empty ? "ffd473" : Look.person(card.modelData.id).slice(1)) + ".png"; width: card.wall * 1.2; height: card.wall * 0.62; x: -card.wall * 0.1
+                    source: "icons/gable-thin-" + (card.empty ? "ffd473" : Look.person(card.modelData.id).slice(1)) + ".png"; width: card.wall * 1.2; height: card.wall * 0.62; x: -card.wall * 0.1
                     sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
                 }
                 Item {
                     id: front
                     y: card.wall * 0.56; width: card.wall; height: parent.height - y
                     readonly property real high: height - 2 * card.line - 6 * page.u
+                    readonly property real free: high - (plate.y + plate.height - house.y - y) - 10 * page.u        // below the name
                     Rectangle { anchors.fill: parent; radius: 18 * page.u; color: "black" }
                     Rectangle { x: card.line; y: x; width: parent.width - 2 * x; height: front.high; radius: 18 * page.u - x; color: "white" }
                     Rectangle {     // the window, with its owner looking out; the light is on at whoever plays now
                         color: "black"; radius: width * 0.14
-                        width: Math.min(card.wall * 0.4, front.high * 0.5); height: width; x: card.wall * 0.1; y: card.line + front.high - height - card.wall * 0.06
+                        width: Math.min(card.wall * 0.4, front.high * 0.5, front.free - card.wall * 0.06); height: width; x: card.wall * 0.1; y: card.line + front.high - height - card.wall * 0.06
                         Rectangle { visible: card.me; anchors { fill: parent; margins: card.line } radius: parent.radius * 0.7; color: Look.YELLOW }
                         Avatar { visible: !card.empty; person: card.modelData.id; width: parent.width * 0.72; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: card.line }
                     }
                     Item {          // the door
-                        clip: true; width: card.wall * 0.24; height: front.high * 0.55; x: card.wall * 0.64; y: card.line + front.high - height
+                        clip: true; width: card.wall * 0.24; height: Math.min(front.high * 0.55, front.free); x: card.wall * 0.64; y: card.line + front.high - height
                         Rectangle { width: parent.width; height: parent.height + radius; radius: width * 0.3; color: "black"
                             Rectangle { x: card.line; y: x; width: parent.width - 2 * x; height: parent.height; radius: parent.radius - x; color: Look.SAND } }
                     }
                 }
             }
-            Rectangle { visible: card.row < page.rows - 1; x: -page.gap / 2 - 1; width: card.width + page.gap + 2; height: 16 * page.u; y: house.y + house.height - 4 * page.u; color: Look.GREEN }      // a street above the meadow
+            Rectangle { visible: card.row < page.rows - 1 && card.index % page.columns === 0; z: -1; x: -page.ui.margin; width: page.width; height: 16 * page.u; y: house.y + house.height - 4 * page.u; color: Look.GREEN }      // a street above the meadow
             MouseArea { id: near; objectName: "hit"; anchors.fill: house; onClicked: card.empty ? page.typeName("") : page.choose(card.modelData.id) }
 
             // the name, on a small sign hanging on the house front

@@ -32,7 +32,7 @@ Page {
             readonly property real high: height - page.grass - (page.wide ? page.words : 16 * page.u)
             x: page.ui.margin + (page.wide ? index * (page.one + page.ui.margin) : 0); y: page.ui.header + (page.wide ? 0 : index * page.tall); width: page.one; height: page.tall
             Rectangle {         // the ground of the scene, from edge to edge
-                visible: !page.wide; color: Look.GREEN; x: -page.ui.margin; width: page.width; y: part.height - page.grass - 10 * page.u; height: page.grass
+                visible: !page.wide; color: Look.GREEN; x: -page.ui.margin; width: page.width; y: part.height - page.grass - 10 * page.u; height: part.index < page.parts.length - 1 ? page.grass : page.height
             }
             Board {
                 id: picture

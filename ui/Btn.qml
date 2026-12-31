@@ -48,7 +48,7 @@ Item {
             readonly property real out: modelData[1]
             Rectangle {
                 visible: b.post > 0; color: parent.modelData[0]
-                width: Math.max(8, 22 * b.u) + 2 * parent.out; x: b.start + (b.body - width) / 2; y: b.height - b.line; height: b.post + b.line + parent.out
+                width: Math.max(8, 22 * b.u) + 2 * parent.out; x: (b.width - width) / 2; y: b.height - b.line; height: b.post + b.line + parent.out
             }
             Rectangle { objectName: parent.out ? "" : "face"; x: b.start - parent.out; y: -parent.out; width: b.body + 2 * parent.out; height: b.height + 2 * parent.out; radius: b.round + parent.out; color: parent.modelData[0] }
             Rectangle {
@@ -65,7 +65,7 @@ Item {
             }
         }
     }
-    Rectangle { visible: b.post > 0; width: Math.max(8, 22 * b.u) - 2 * b.line; x: b.start + (b.body - width) / 2; y: b.height; height: b.post - b.line; color: Look.SAND }
+    Rectangle { visible: b.post > 0; width: Math.max(8, 22 * b.u) - 2 * b.line; x: (b.width - width) / 2; y: b.height; height: b.post - b.line; color: Look.SAND }
     Item {
         readonly property real high: b.height - 2 * b.line - b.lip
         Rectangle { x: b.start + b.line; y: b.line; width: b.body - 2 * b.line; height: parent.high; radius: b.round - b.line; color: b.face }

@@ -41,7 +41,7 @@ Page {
             readonly property real line: Math.max(2, Math.round(4 * page.u))
             objectName: "level-" + level; visible: level <= People.HIGHEST
             x: page.ui.margin + index % page.columns * (page.tile + page.gap); y: page.ui.header + 30 * page.u + Math.floor(index / page.columns) * (page.tall + page.gap); width: page.tile; height: page.tall
-            Rectangle { x: -page.gap / 2 - 1; width: parent.width + page.gap + 2; height: 16 * page.u; y: parent.height - 4 * page.u; color: Look.GREEN }      // the grass they stand on
+            Rectangle { visible: tile.index % page.columns === 0; x: -page.ui.margin; width: page.width; height: 16 * page.u; y: parent.height - 4 * page.u; color: Look.GREEN }      // the grass they stand on
             // The house: its number painted in the gable; on its front the stars it has earned, two windows, lit where it is
             // solved, and the door between them, open where it is begun. At the next one Wick waits in front of the door.
             Image {

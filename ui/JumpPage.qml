@@ -36,14 +36,14 @@ Page {
     readonly property real one: wall * keyK
     readonly property real floorH: wall * floorK
     readonly property real frontY: edge - floors * floorH - wall * 0.05     // the top of the front
-    readonly property real line: Math.max(2, Math.round(5 * u))
+    readonly property real line: Math.max(2, Math.round(5 * u), wide ? 0 : Math.round(wall * 0.012))
     readonly property real wallX: ui.margin + (room - wall) / 2
     ground: edge
     clear: [Qt.rect(wallX - wall * (eavesK - 1) / 2, frontY - wall * roofK, wall * eavesK, height)]
 
     Meadow { u: page.u; width: page.width; height: page.height; edge: page.edge; keep: [[page.wallX - 60 * page.u, page.wallX + page.wall + 60 * page.u]] }
     Image {             // the roof, with the number painted in it
-        source: "icons/" + (page.wide ? "roof-" + page.tier + "-5" : "gable-" + Look.tier(page.tier).slice(1)) + ".png"
+        source: "icons/" + (page.wide ? "roof-" + page.tier + "-5" : "gable-thin-" + Look.tier(page.tier).slice(1)) + ".png"
         width: page.wall * page.eavesK; height: page.wide ? page.wall * page.eavesK * 0.85 / 5.61 : page.wall * 0.62
         x: page.wallX + (page.wall - width) / 2; y: page.frontY - (page.wide ? height - page.line : page.wall * 0.575)
         sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
@@ -72,7 +72,7 @@ Page {
             readonly property int at: index < 11 ? index : 0
             x: page.wallX + (index % page.across + 0.5) * page.wall / page.across - width / 2; width: page.one + 24 * page.u; height: Math.max(6, 16 * page.u); radius: height / 3
             y: page.frontY + page.wall * 0.05 + Math.floor(index / page.across) * page.floorH + page.one + page.floorH * 0.12 - 2 * page.u; color: "black"
-            Rectangle { x: page.line * 0.8; y: x; width: parent.width - 2 * x; height: parent.height - 2 * x; radius: parent.radius - x; color: Look.SAND }
+            Rectangle { x: Math.min(page.line * 0.8, parent.height * 0.28); y: x; width: parent.width - 2 * x; height: parent.height - 2 * x; radius: parent.radius - x; color: Look.SAND }
         }
     }
     Repeater {
