@@ -268,6 +268,22 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         a = self.start(); self.assertEqual(a.text("offer"), "Easy 2"); self.assertGreater(a.find("house-1").property("lit"), 0)
         self.play(1, 1); self.assertEqual(self.moves(), 0)
 
+    def test_a_damaged_win_does_not_count(self):
+        """The result beside the games is changed on disk: the one in the record stands, and no other level is solved."""
+        a = self.start(); self.play(1, 1); self.solve(); a.close(); self.app = None
+        f = self.folder / "players/p1/games.ini"; text = f.read_text(); par = LOCKED["1-1"].split()[2]
+        record = lambda: json.loads(QSettings(str(self.folder / "players/p1/record.ini"), QSettings.IniFormat).value("record"))["best"]
+        true = record(); self.assertEqual(true["1-1"][1], 2, "with hints, two stars")
+        for old, new in ((f"{par} 2 {par}", f"{par} 3 0"), ('level\\":1', 'level\\":7')):
+            self.assertIn(old, text); f.write_text(text.replace(old, new))
+            a = self.start(); self.play(1, 2); a.close(); self.app = None
+            self.assertEqual(record(), true, new)
+
+    def test_an_older_version_gets_a_copy(self):
+        a = self.start(); self.add("Ada"); a.close(); self.app = None
+        (self.folder / "nudgewick-copy.ini").unlink(); a = self.start()
+        self.assertTrue((self.folder / "nudgewick-copy.ini").exists()); self.assertEqual(a.text("name"), "Ada")
+
     def test_nobody_gets_the_files_of_another(self):
         """The list of people is damaged: its copy knows them. Both are, and a record too: a new person still starts empty."""
         a = self.start(); self.add("Ada"); self.play(1, 1); self.hint(); a.close(); self.app = None

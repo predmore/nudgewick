@@ -127,7 +127,7 @@ if (tiers.some(t => t.id === 1)) {
   })
   test('a puzzle on disk is only taken as it was written', () => {
     const text = Engine.text(Engine.make(1, 1)), kept = Engine.sealed(1, 1, text)
-    assert.equal(Engine.text(Engine.unsealed(1, 1, kept)), text)
+    assert.equal(Engine.unsealed(1, 1, kept), text)
     for (const s of [text, kept.replace(' 4 ', ' 5 '), kept.slice(0, -1), kept + '0', '']) assert.equal(Engine.unsealed(1, 1, s), null, s)
     assert.equal(Engine.unsealed(1, 2, kept), null); assert.equal(Engine.unsealed(2, 1, kept), null); assert.equal(Engine.unsealed(1, 1, undefined), null)
   })

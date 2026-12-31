@@ -25,7 +25,9 @@ QtObject {
     function parsed(text) { try { const o = JSON.parse(text); return o && typeof o === "object" && !Array.isArray(o) ? o : {} } catch (e) { return {} } }
 
     function start() {
-        people = peopleIn("nudgewick") || peopleIn("nudgewick-copy") || People.first()
+        const list = peopleIn("nudgewick"), copy = peopleIn("nudgewick-copy")
+        people = list || copy || People.first()
+        if ((list || copy) && !(list && copy)) setPeople(people)        // one of the two was missing
         load()
     }
     function peopleIn(what) {
@@ -36,8 +38,8 @@ QtObject {
     function load() {
         const won = parsed(read(mine("games"), "won"))
         games = parsed(read(mine("games"), "games")); record = recordOf(people.active)
-        const key = People.key(won.tier, won.level), result = People.parseRecord(JSON.stringify({ best: { [key]: won.result } })).best[key]
-        if (result) record = People.withResult(record, won.tier, won.level, result)     // it is there already, unless the app was stopped in between
+        const whole = Engine.unsealed(won.tier, won.level, won.result)
+        if (whole) record = People.withResult(record, won.tier, won.level, whole.split(" ").map(Number))     // it is there already, unless the app was stopped in between
     }
     function mine(what) { return "players/" + people.active + "/" + what }
     function recordOf(id) { return People.parseRecord(read("players/" + id + "/record", "record")) }
@@ -58,7 +60,7 @@ QtObject {
     function finished(puzzle, moves, stars, hints) {
         const all = Object.assign({}, games), result = [moves, stars, hints]
         delete all[People.key(puzzle.tier, puzzle.level)]; games = all
-        write(mine("games"), { games: JSON.stringify(all), won: JSON.stringify({ tier: puzzle.tier, level: puzzle.level, result: result }) })
+        write(mine("games"), { games: JSON.stringify(all), won: JSON.stringify({ tier: puzzle.tier, level: puzzle.level, result: Engine.sealed(puzzle.tier, puzzle.level, result.join(" ")) }) })
         saveRecord(People.withResult(record, puzzle.tier, puzzle.level, result))
     }
 
@@ -78,7 +80,8 @@ QtObject {
     function made(tier, level) {
         if (!shelf) shelf = read("puzzles", "edition") === String(Engine.EDITION) ? parsed(read("puzzles", "puzzles")) : {}
         const text = shelf[People.key(tier, level)]
-        return text ? Engine.unsealed(tier, level, text) : null
+        const whole = text ? Engine.unsealed(tier, level, text) : null
+        return whole ? Engine.parse(tier, level, whole) : null
     }
     function keep(puzzle) {
         const all = {}
