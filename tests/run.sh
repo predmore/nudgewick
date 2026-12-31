@@ -13,6 +13,7 @@ list_jobs() {
   for tier in 5 4 3 2 1; do echo "env TIER=$tier node --test tests/engine.test.mjs"; done
   "$python" tests/test_ui.py list | sed "s#^#$python tests/test_ui.py #"
   echo "node --test tests/game.test.mjs"
+  echo "node --test tests/random.test.mjs"
 }
 
 # The output of a job goes to a log, and is shown only if it fails.

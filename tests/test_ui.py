@@ -1,7 +1,7 @@
 """Plays the packaged app without a screen: mouse and touch, restarts, broken files, all screens in many sizes.
 Run through ./build.sh test.   python tests/test_ui.py list   names the tests, so that they can run side by side;
 python tests/test_ui.py UiTest.test_name   runs one."""
-import json, pathlib, shutil, subprocess, sys, tempfile, time, unittest
+import json, pathlib, random, shutil, subprocess, sys, tempfile, time, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from app import App, ROOT, warnings
 from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QPointF, QRectF, QSettings, QUrl
@@ -300,6 +300,43 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         f = self.folder / "nudgewick.ini"; text = f.read_text(); self.assertIn('p2\\"', text); f.write_text(text.replace('p2\\"', 'q2\\"', 1))
         a = self.start(); self.assertEqual(a.text("name"), "Ada"); self.add("Bob"); self.go({"screen": "people"})
         for n in (1, 2, 3): self.assertTrue(a.has(f"person-p{n}"), n)
+
+    def wander(self, seed):
+        """Two people play at random: moves, hints, Undo, Start over, other puzzles, wins, the app stopped at any time. After
+        every step the app is asked again, and everybody must find what they left, and never fewer stars."""
+        rnd = random.Random(seed); a = self.start(); self.add("Ada")
+        left, stars, who, spots = {"p1": {}, "p2": {}}, {"p1": {}, "p2": {}}, "p2", [(1, 1), (1, 2), (2, 1), (3, 1)]
+        def at(spot): self.play(*spot); return a.game()
+        def same(spot):
+            game, was = at(spot), left[who].get(spot)
+            self.assertEqual(game, was) if was else self.assertEqual((game["undo"], game["hints"], game.get("before")), ([], 0, None))
+        spot = spots[0]; at(spot)
+        for n in range(90):
+            what = rnd.random()
+            if what < 0.12: spot = rnd.choice(spots); same(spot); continue
+            if what < 0.2: who = "p1" if who == "p2" else "p2"; self.go({"screen": "people"}); a.press("person-" + who); same(spot); continue
+            if what < 0.28: a = self.start(); self.assertEqual(a.text("name"), "Ada" if who == "p2" else "Player 1"); same(spot); continue
+            if a.find("play").property("won"): a.press("again")
+            elif what < 0.6: a.press(f"block-{rnd.randrange(len(a.puzzle()['pieces']))}")
+            elif what < 0.7: a.press("undo") if a.has("undo") else None
+            elif what < 0.76: a.press("restart") if a.has("restart") else None
+            elif what < 0.79 and spot[0] == 1:
+                while not a.find("play").property("won"): a.press("hint")
+            else: a.press("hint"); a.press("hint") if rnd.random() < 0.7 and a.has("hint") else None
+            if a.find("play").property("won"):
+                left[who].pop(spot, None); now = a.find("stars").property("n"); stars[who][spot] = max(now, stars[who].get(spot, 0))
+            else:
+                game = a.game(); left[who][spot] = game
+                if not game["undo"] and not game["hints"] and not game.get("before"): del left[who][spot]
+            best = QSettings(str(self.folder / f"players/{who}/record.ini"), QSettings.IniFormat).value("record")
+            self.assertEqual({k: b[1] for k, b in json.loads(best)["best"].items()}, {f"{t}-{l}": v for (t, l), v in stars[who].items()})
+        a = self.start()
+        for who in ("p1", "p2"):
+            self.go({"screen": "people"}); a.press("person-" + who)
+            for spot in spots: same(spot)
+    def test_wander_1(self): self.wander(1)
+    def test_wander_2(self): self.wander(2)
+    def test_wander_3(self): self.wander(3)
 
     def test_nobody_gets_the_files_of_another(self):
         """The list of people is damaged: its copy knows them. Both are, and a record too: a new person still starts empty."""
