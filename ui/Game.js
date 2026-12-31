@@ -2,7 +2,8 @@
 .import "Engine.js" as Engine
 // The rules of play, without any screen or file. States are plain values and are never changed in place:
 //   { at: [where each block stands], undo: [step], hints: number of hints taken, before: the game before Start over }
-// `before` is only there until something moves. Hints taken since count for it too.
+// `before` is only there until something moves. Hints taken since count for it too. A hint that was taken and not followed
+// yet is there as `hint`: { index, to }.
 // The blocks are those of the puzzle, in its order. A step is [index of the block, from, to].
 // As long as the same block is slid, it is one move, however often it is touched.
 
@@ -45,8 +46,9 @@ function undo(state) {
     var s = state.undo[state.undo.length - 1]
     return placed(state, s[0], s[1], state.undo.slice(0, -1))
 }
-function hinted(state) {
+function hinted(state, hint) {
     var s = { at: state.at, undo: state.undo, hints: state.hints + 1 }
+    if (hint) s.hint = { index: hint.index, to: hint.to }
     if (state.before) s.before = state.before
     return s
 }
@@ -92,10 +94,15 @@ function dots(puzzle, state) {
     return all & ~cells(puzzle, kind, state.at[index])
 }
 
-// Whether the block that was slid last can go on to a place where it has not come from.
+// Whether one more tap sends the block that was slid last on, farther away from where it stood, and not back or aside.
 function further(puzzle, state) {
-    var index = hand(state)
-    return index >= 0 && reach(puzzle, state, index).some(function (to) { return to !== state.undo[state.undo.length - 1][1] })
+    var last = state.undo[state.undo.length - 1]
+    if (!last) return false
+    var c = puzzle.columns, next = tapped(puzzle, state, last[0])
+    function across(cell) { return cell % c - last[1] % c }
+    function down(cell) { return Math.floor(cell / c) - Math.floor(last[1] / c) }
+    var x = across(last[2]), y = down(last[2]), x2 = across(next), y2 = down(next)
+    return x * y === 0 && x2 * y2 === 0 && x2 * x + y2 * y > x * x + y * y          // on in the same line
 }
 
 // ---- Stars. Three: the fewest moves there are, without a hint. Two: at most half as many again. One: home is home.
@@ -105,13 +112,15 @@ function twoStars(par) { return Math.floor(par * 1.5) }
 // ---- A game as text, to go on later. Anything that is not a game of this puzzle gives a new one.
 function text(state) {
     var before = state.before
-    return JSON.stringify({ undo: state.undo, hints: state.hints, before: before ? { undo: before.undo, hints: before.hints } : undefined })
+    return JSON.stringify({ undo: state.undo, hints: state.hints, hint: state.hint, before: before ? { undo: before.undo, hints: before.hints } : undefined })
 }
 function parse(puzzle, s) {
     var o = null
     try { o = JSON.parse(s) } catch (e) { }
     var state = replayed(puzzle, o), before = o && o.before && !state.undo.length ? replayed(puzzle, o.before) : null
     if (before && !untouched(before)) state.before = before
+    var hint = o && state.hints ? o.hint : null
+    if (hint && hint.index in puzzle.pieces && reach(puzzle, state, hint.index).indexOf(hint.to) >= 0) state.hint = { index: hint.index, to: hint.to }
     return state
 }
 function replayed(puzzle, o) {

@@ -14,14 +14,15 @@ Page {
         { text: "Tap again to go farther, or swipe.", puzzle: "4x3 2 2 B0S2S8S9S11", at: [0, 10, 8, 9, 11], undo: [[1, 2, 10]] },
         { text: "Fewest moves, no hints: three stars.", puzzle: "4x3 2 2 B0S2S8S9S11", at: [2, 10, 8, 9, 11], undo: [], stars: true }]
     readonly property real one: wide ? (width - 4 * ui.margin) / 3 : width - 2 * ui.margin
-    readonly property real tall: wide ? height - ui.header - ui.margin : (height - ui.header - 20 * u) / 3
-    readonly property real words: wide ? Math.min(200 * u, tall * 0.26) : 0
+    readonly property real words: wide ? Math.min(200 * u, height * 0.2) : 0
+    readonly property real tall: wide ? Math.min(height - ui.header - ui.margin, words + one * 1.22 + grass) : (height - ui.header - 20 * u) / 3
+    readonly property real begin: ui.header + (wide ? (height - ui.header - ui.margin - tall) * 0.45 : 0)       // the top of the scenes
     readonly property real grass: 34 * u
     // Stars only in the sky above each scene, never on a house, the words or the ground.
-    ground: wide ? height - ui.margin - grass : height
-    clear: wide ? [Qt.rect(0, ui.header + tall * 0.3, width, height)] : [0, 1, 2].map(i => Qt.rect(0, ui.header + i * tall + tall * 0.28, width, tall * 0.72)).concat([Qt.rect(ui.margin + one * 0.56, ui.header, width, height)])
+    ground: wide ? begin + tall - grass : height
+    clear: wide ? [Qt.rect(0, begin, width, height)] : [0, 1, 2].map(i => Qt.rect(0, ui.header + i * tall + tall * 0.28, width, tall * 0.72)).concat([Qt.rect(ui.margin + one * 0.56, ui.header, width, height)])
 
-    Meadow { visible: page.wide; u: page.u; width: page.width; height: page.height; edge: page.height - page.ui.margin - page.grass; keep: [[0, page.width]] }
+    Meadow { visible: page.wide; u: page.u; width: page.width; height: page.height; edge: page.begin + page.tall - page.grass; keep: [[0, page.width]] }
     Repeater {
         model: page.parts
         Item {
@@ -30,7 +31,7 @@ Page {
             required property var modelData
             readonly property real room: page.wide ? width : width * 0.56        // for the picture
             readonly property real high: height - page.grass - (page.wide ? page.words : 16 * page.u)
-            x: page.ui.margin + (page.wide ? index * (page.one + page.ui.margin) : 0); y: page.ui.header + (page.wide ? 0 : index * page.tall); width: page.one; height: page.tall
+            x: page.ui.margin + (page.wide ? index * (page.one + page.ui.margin) : 0); y: page.begin + (page.wide ? 0 : index * page.tall); width: page.one; height: page.tall
             Rectangle {         // the ground of the scene, from edge to edge
                 visible: !page.wide; color: Look.GREEN; x: -page.ui.margin; width: page.width; y: part.height - page.grass - 10 * page.u; height: part.index < page.parts.length - 1 ? page.grass : page.height
             }

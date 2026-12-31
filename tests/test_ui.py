@@ -37,8 +37,8 @@ class UiTest(unittest.TestCase):
     def hint(self):
         """Asks for a hint and follows it with a tap on the marked block."""
         a = self.app
-        a.press("hint")
-        hint = a.js(a.find("play"), "hint")
+        if not self.page("hint"): a.press("hint")
+        hint = self.page("hint")
         a.press(f"block-{int(hint['index'])}")
 
     def solve(self):
@@ -288,6 +288,31 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         a = self.start(); self.add("Ada"); a.close(); self.app = None
         (self.folder / "nudgewick-copy.ini").unlink(); a = self.start()
         self.assertTrue((self.folder / "nudgewick-copy.ini").exists()); self.assertEqual(a.text("name"), "Ada")
+
+    def test_help_keeps_everything(self):
+        """Help in between changes nothing: not a win with its signs, and not a hint that has been paid for."""
+        a = self.start(); self.play(1, 1); a.press("hint"); hint, game = self.page("hint"), a.game()
+        a.press("help"); a.press("back"); self.assertEqual(self.page("hint"), hint); self.assertEqual(a.game(), game)
+        a = self.start(); self.play(1, 1); self.assertEqual(self.page("hint"), hint, "nor does a break")
+        self.solve(); signs = {n for n in ("next", "harder", "easier", "again") if a.has(n)}; stars, game = a.find("stars").property("n"), a.game()
+        a.press("help"); a.press("back"); self.assertTrue(self.page("won")); self.assertEqual(a.find("stars").property("n"), stars); self.assertEqual(a.game(), game)
+        self.assertEqual({n for n in ("next", "harder", "easier", "again") if a.has(n)}, signs)
+        a.press("again"); self.assertEqual(self.moves(), 0); a.press("help"); a.press("back"); self.assertFalse(self.page("won"))
+
+    def test_the_first_words_are_true(self):
+        """Easy 1 in the ways a beginner may take: whenever the words say to tap again, that sends the block farther."""
+        for way in ("hints", "swipes", "about"):
+            shutil.rmtree(self.folder, ignore_errors=True); a = self.start(); self.play(1, 1); told = 0; wick = next(i for i, q in enumerate(a.puzzle()["pieces"]) if int(q["kind"]) == 3)
+            if way == "about": a.press(f"block-{wick}"); self.back_again(wick)
+            while not self.page("won"):
+                a.press("hint"); h = self.page("hint"); i, to = int(h["index"]), int(h["to"]); w = int(a.puzzle()["columns"]); at = int(a.game()["at"][i])
+                if way == "swipes": a.swipe(at, to % w - at % w, to // w - at // w)
+                else: a.press(f"block-{i}")
+                if a.has("teach") and "again" in a.text("teach"):
+                    told += 1; far = lambda c: abs(c % w - at % w) + abs(c // w - at // w)
+                    before = int(a.game()["at"][i]); a.press(f"block-{i}"); self.assertGreater(far(int(a.game()["at"][i])), far(before), way); a.press("undo"); break
+    def back_again(self, i):
+        while self.moves(): self.app.press(f"block-{i}")
 
     def test_start_over_and_a_hint(self):
         """A hint after Start over does not lose the game before, not even after a break."""

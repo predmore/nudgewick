@@ -116,11 +116,30 @@ test('people: names, numbers and broken lists', () => {
   assert.equal(People.parse('{', 1, 'p1'), null); assert.equal(People.parse('[{"id":"../x"}]', 1, 'p1'), null)
   assert.deepEqual(plain(People.parse('[{"id":"p7","name":""},{"id":"p7"},5]', 2, 'p9')), { list: [{ id: 'p7', name: 'Player 7' }], next: 8, active: 'p7' })
 })
-test('whether a block can go farther', () => {
-  const s = Game.fresh(open)
-  assert.equal(Game.further(open, s), false); assert.equal(Game.further(open, Game.slide(s, 1, 2)), true)
-  const p = Engine.parse(1, 1, '3x3 0 1 B0X2X5X6S7'), one = Game.slide(Game.fresh(p), 1, 8)
-  assert.equal(Game.further(p, one), false, 'only back')
+test('the word to tap again is only said where that sends the block on', () => {
+  const p = Engine.parse(1, 1, '5x3 3 1 S5B3'), s = Game.fresh(p)          // along a free row
+  assert.equal(Game.further(p, s), false)
+  const one = Game.slide(s, 0, Game.tapped(p, s, 0)); assert.equal(one.at[0], 6)
+  assert.equal(Game.further(p, one), Game.tapped(p, one, 0) === 7)
+  for (const q of [Engine.make(1, 1), Engine.make(1, 4), Engine.make(2, 2)]) {
+    let g = Game.fresh(q), told = 0
+    for (let n = 0; n < 400; n++) {
+      const i = (n * 7919) % q.pieces.length, to = n % 3 ? Game.tapped(q, g, i) : Game.stroked(q, g, i, n % 5 - 2, n % 7 - 3)
+      if (to < 0) continue
+      g = Game.slide(g, i, to)
+      if (!Game.further(q, g)) continue
+      const from = g.undo.at(-1)[1], far = c => Math.abs(c % q.columns - from % q.columns) + Math.abs(Math.floor(c / q.columns) - Math.floor(from / q.columns))
+      assert.ok(far(Game.tapped(q, g, i)) > far(to)); told++
+    }
+    assert.ok(told > 0)
+  }
+})
+test('a hint that was taken stays until something moves', () => {
+  const p = Engine.make(2, 3), solver = new Engine.Solver(p, p.pieces)
+  while (!solver.work(100)) { }
+  const h = solver.path[0], s = Game.parse(p, Game.text(Game.hinted(Game.fresh(p), h)))
+  assert.deepEqual(plain(s.hint), plain(h)); assert.equal(Game.slide(s, h.index, h.to).hint, undefined); assert.equal(Game.again(p, s).hint, undefined)
+  assert.equal(Game.parse(p, Game.text(s).replace(/"to":\d+/, '"to":99')).hint, undefined)
 })
 test('two damaged lists of people make a whole one', () => {
   const all = { list: [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }, { id: 'p3', name: 'C' }], next: 4, active: 'p2' }
@@ -128,6 +147,9 @@ test('two damaged lists of people make a whole one', () => {
   assert.equal(some.list.length, 2)
   assert.deepEqual(plain(People.merged(some, all)), all); assert.deepEqual(plain(People.merged(all, some)), all)
   assert.equal(People.merged(null, all), all); assert.equal(People.merged(all, null), all); assert.equal(People.merged(null, null), null)
+  const wrong = People.parse('[{"id":"p1","name":"A"},{"id":"p7","name":"B"},{"id":"p3","name":"C"}]', 4, 'p2')      // B under a number not given out yet
+  assert.deepEqual(plain(People.merged(wrong, all).list), all.list); assert.equal(People.merged(wrong, all).active, 'p2'); assert.equal(People.merged(all, wrong), all)
+  const added = People.add(all, 'D', () => false); assert.equal(People.merged(added, all), added); assert.deepEqual(plain(People.merged(all, added).list), plain(added.list))
   const renamed = People.rename(all, 'p1', 'Z'); assert.equal(People.merged(renamed, all), renamed)
 })
 test('a difficulty goes on where it was left, and the last puzzle is the last', () => {

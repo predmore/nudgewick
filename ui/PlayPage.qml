@@ -14,13 +14,14 @@ Page {
     property int level
     property var puzzle: null
     property var game: null
-    property var hint: null             // { index, to }, until the next move
+    readonly property var hint: game && game.hint || null       // { index, to }, until the next move: it has been paid for
+    property var kept: null             // the won game, when coming back from Help
     property int cross: -1              // the block that could not move, until the next touch
     property bool won: false
     readonly property int moves: game ? Game.moves(game) : 0
     readonly property int stars: won ? Game.stars(moves, puzzle.par, game.hints) : 0
     property bool tried: false          // a block was sent on, so nobody needs to be told
-    readonly property bool further: game !== null && Game.further(puzzle, game)       // the block in hand has another place to go than back
+    readonly property bool further: game !== null && Game.further(puzzle, game)       // one more tap sends the block in hand farther
     readonly property bool learning: !won && People.sum(store.record, 0).solved === 0       // the first puzzle of all
     signal help
     signal levels
@@ -32,16 +33,16 @@ Page {
     titleEnd: grid.x - 20 * u
 
     Component.onCompleted: { store.opened(tier, level); shop.want(tier, level, begin) }
-    function begin(p) { game = store.game(p); puzzle = p; next() }
+    function begin(p) { game = kept || store.game(p); puzzle = p; won = kept !== null; next() }
     function next() { const n = People.nextOpen(store.record, tier, level + 1); shop.prepare(tier, n.level) }
 
     // ---- touches
     function slide(index, to) {
         if (won) return
         shop.drop()
-        if (to < 0) { cross = index; return }       // a hint stays until the next move: it has been paid for
-        if (index === Game.hand(game)) tried = true
-        game = Game.slide(game, index, to); hint = null; cross = -1
+        if (to < 0) { cross = index; return }
+        if (further && index === Game.hand(game) && to === Game.tapped(puzzle, game, index)) tried = true
+        game = Game.slide(game, index, to); cross = -1
         settle()
     }
     function settle() {
@@ -60,11 +61,11 @@ Page {
         if (c && c.index >= 0) slide(c.index, c.to); else slide(-1, -1)
     }
     function undo() {
-        shop.drop(); hint = null; cross = -1
+        shop.drop(); cross = -1
         game = Game.undo(game); settle()
     }
     // Start over at once; Undo brings the game before back. A won game is not kept: it is done.
-    function restart() { shop.drop(); hint = null; cross = -1; game = won ? Game.fresh(puzzle) : Game.again(puzzle, game); won = false; store.saveGame(puzzle, game) }
+    function restart() { shop.drop(); cross = -1; game = won ? Game.fresh(puzzle) : Game.again(puzzle, game); won = false; store.saveGame(puzzle, game) }
     function walk(steps) {          // for tools/preview.py: `steps` moves along a shortest way home, all of it with 0, no hint taken
         shop.run(new Engine.Solver(puzzle, Game.pieces(puzzle, game)), s => (s.path || []).slice(0, steps || s.path.length).forEach(m => slide(m.index, m.to)))
     }
@@ -73,8 +74,7 @@ Page {
         cross = -1
         shop.run(new Engine.Solver(puzzle, Game.pieces(puzzle, game)), s => {
             if (!s.path || !s.path.length) return
-            game = Game.hinted(game); store.saveGame(puzzle, game)
-            hint = s.path[0]
+            game = Game.hinted(game, s.path[0]); store.saveGame(puzzle, game)
         })
     }
 
