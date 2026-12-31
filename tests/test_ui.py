@@ -1,0 +1,288 @@
+"""Plays the packaged app without a screen: mouse and touch, restarts, broken files, all screens in many sizes.
+Run through ./build.sh test.   python tests/test_ui.py list   names the tests, so that they can run side by side;
+python tests/test_ui.py UiTest.test_name   runs one."""
+import json, pathlib, shutil, subprocess, sys, tempfile, time, unittest
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from app import App, ROOT, warnings
+from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QPointF, QRectF, QSettings, QUrl
+from PySide6.QtGui import QImage
+from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtTest import QTest
+
+LOCKED = json.loads((ROOT / "tests/puzzles.json").read_text())
+SIZES = [(1620, 2160), (2160, 1620), (1200, 1600), (1000, 1000), (810, 1080), (1080, 810), (700, 1400), (540, 720), (720, 540), (400, 533)]
+
+
+class UiTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = pathlib.Path(tempfile.mkdtemp())
+        self.app = None
+        warnings.clear()
+
+    def tearDown(self):
+        if self.app: self.app.close()
+        shutil.rmtree(self.folder, ignore_errors=True)
+        self.assertEqual([w for w in warnings if "font family aliases" not in w], [])
+
+    def start(self, *size):
+        if self.app: self.app.close()
+        self.app = App(self.folder, *size)
+        return self.app
+
+    def go(self, *steps):
+        QMetaObject.invokeMethod(self.app.root, "show", Q_ARG("QVariant", [{"screen": "home"}, *steps])); self.app.settle()
+
+    def play(self, tier, level): self.go({"screen": "play", "tier": tier, "level": level})
+
+    def hint(self):
+        """Asks for a hint and follows it with a tap on the marked block."""
+        a = self.app
+        a.press("hint")
+        hint = a.js(a.find("play"), "hint")
+        a.press(f"block-{int(hint['index'])}")
+
+    def solve(self):
+        n = 0
+        while not self.app.find("play").property("won"): self.hint(); n += 1
+        return n
+
+    def add(self, name):
+        self.go({"screen": "people"}); self.app.press("add")
+        for c in name: self.app.press("key-space" if c == " " else "key-" + c.upper())
+        self.app.press("save")
+
+    # ---- playing
+    def test_first_puzzle_by_taps(self):
+        a = self.start()
+        self.assertEqual(a.text("offer"), "Easy 1")
+        a.press("continue")
+        self.assertIn("Bring Wick", a.text("news"))
+        par = int(a.puzzle()["par"])
+        self.assertEqual(self.solve(), par)
+        self.assertEqual(a.text("moves"), str(par))
+        self.assertIn(f"home in {par}", a.text("news"))
+        a.press("next")
+        self.assertEqual(a.text("title"), "Easy 2")
+        a.press("back")
+        self.assertEqual(a.text("offer"), "Easy 2")
+
+    def solves(self, tier):
+        a = self.start()
+        self.play(tier, 3)
+        self.assertEqual(self.solve(), a.puzzle()["par"])
+        a.press("levels")
+        self.assertTrue(a.has("level-3"))
+        self.assertEqual(a.text("sum"), "1 solved")
+    def test_solves_easy(self): self.solves(1)
+    def test_solves_medium(self): self.solves(2)
+    def test_solves_hard(self): self.solves(3)
+    def test_solves_expert(self): self.solves(4)
+    def test_solves_master(self): self.solves(5)
+
+    def test_tap_again_and_undo(self):
+        a = self.start(); self.play(1, 1)
+        start = list(a.game()["at"])
+        moved = None
+        for i in range(len(start)):
+            a.press(f"block-{i}")
+            if list(a.game()["at"]) != start: moved = i; break
+            self.assertIn("No room", a.text("news")); self.assertEqual(a.text("moves"), "0")
+        self.assertIsNotNone(moved)
+        self.assertEqual(a.text("moves"), "1")
+        for _ in range(8):      # through all its places, and back
+            a.press(f"block-{moved}")
+            if list(a.game()["at"]) == start: break
+            self.assertEqual(a.text("moves"), "1")
+        self.assertEqual(a.text("moves"), "0"); self.assertEqual(list(a.game()["at"]), start)
+        a.press(f"block-{moved}"); there = list(a.game()["at"])
+        a.press("undo"); self.assertEqual(list(a.game()["at"]), start)
+        a.press("redo"); self.assertEqual(list(a.game()["at"]), there)
+        a.press("restart"); self.assertIn("over?", a.text("news")); a.press("cancel"); self.assertEqual(list(a.game()["at"]), there)
+        a.press("restart"); a.press("confirm"); self.assertEqual(list(a.game()["at"]), start)
+
+    def test_stroke_finger_and_openings(self):
+        a = self.start(); self.play(1, 1)
+        p, game = a.puzzle(), a.game()
+        a.press("hint"); hint = a.js(a.find("play"), "hint")
+        i, to, at, w = int(hint["index"]), int(hint["to"]), int(game["at"][int(hint["index"])]), int(p["columns"])
+        a.stroke(at, to % w - at % w, to // w - at // w)
+        self.assertEqual(int(a.game()["at"][i]), to)
+        a.press("undo")
+        a.press(f"block-{i}", touch=True)
+        self.assertNotEqual(int(a.game()["at"][i]), at)
+        a.press("undo")
+        openings = [c for c in range(w * int(p["rows"])) if self.blank(c)]
+        a.tap(a.cell(openings[0]))
+        self.assertTrue(a.text("news") or a.text("moves") == "1")
+        stones = int(p["stones"])
+        if stones:
+            a.tap(a.cell(next(c for c in range(30) if stones >> c & 1)))
+            self.assertIn("stone", a.text("news"))
+
+    def blank(self, cell):
+        a = self.app; at = a.cell(cell)
+        board = a.find("board"); size = board.property("cell")
+        for i in a.items():
+            if i.objectName().startswith("block-") and i.mapRectToScene(i.boundingRect()).contains(at): return False
+        return not int(a.puzzle()["stones"]) >> cell & 1
+
+    def test_solved_board_is_quiet(self):
+        """A solved board takes no more moves, and can be played again."""
+        a = self.start(); self.play(1, 2); self.solve()
+        at = list(a.game()["at"]); a.press("block-0"); self.assertEqual(list(a.game()["at"]), at)
+        a.press("again"); self.assertEqual(a.text("moves"), "0"); self.assertFalse(a.find("play").property("won"))
+        self.assertTrue(a.has("undo"))
+
+    def test_quick_taps(self):
+        """Taps that come faster than the app can think: nothing is lost or mixed up."""
+        a = self.start(); self.play(5, 1)
+        for _ in range(3):
+            a.press("hint", wait=False)
+            for i in range(6): a.press(f"block-{i}", wait=False)
+            a.press("undo", wait=False)
+        a.settle(); self.assertIsNone(a.js(a.find("play"), "hint"))
+        a.press("back", wait=False); a.settle()
+        self.assertTrue(a.has("home"))
+        a.press("tier-5", wait=False); a.press("level-9", wait=False); a.press("back", wait=False); a.settle(); self.assertTrue(a.has("levels"))
+
+    # ---- what stays
+    def test_everything_is_kept(self):
+        a = self.start(); self.play(2, 4)
+        for _ in range(4): self.hint()
+        before = a.game()
+        a = self.start()        # nothing was closed in an orderly way: every move was written at once
+        self.assertEqual(a.text("offer"), "Medium 4")
+        a.press("continue")
+        self.assertEqual(a.game(), before); self.assertIn("Welcome back", a.text("news"))
+        a.press("undo"); self.assertEqual(a.text("moves"), "3")
+
+    def test_killed_after_a_tap(self):
+        script = f"""
+import os, sys
+sys.path.insert(0, {str(ROOT / 'tests')!r})
+from app import App
+a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hint"); os.kill(os.getpid(), 9)"""
+        subprocess.run([sys.executable, "-c", script], capture_output=True)
+        a = self.start(); a.press("continue"); self.assertEqual(a.text("moves"), "1")
+
+    def test_people_are_apart_and_compared(self):
+        a = self.start(); self.play(1, 1); self.solve()
+        self.add("Ada")
+        self.assertEqual(a.text("name"), "Ada"); self.assertFalse(a.has("solved")); self.assertEqual(a.text("offer"), "Easy 1")
+        a.press("continue"); self.assertEqual(a.text("moves"), "0")
+        self.assertEqual(a.text("record"), a.text("par"), "Player 1's best is shown")
+        self.solve(); self.assertIn("Player 1", a.text("table")); self.assertIn("Ada", a.text("table"))
+        self.go({"screen": "people"}); a.press("person-p1"); self.assertEqual(a.text("name"), "Player 1"); self.assertTrue(a.has("solved"))
+        self.go({"screen": "people"}); a.press("rename-p1")
+        for _ in range(8): a.press("key-erase")
+        for c in "ada": a.press("key-" + c.upper())
+        a.press("save"); self.assertIn("already", a.text("problem"))
+        a.press("key-shift"); a.press("key-M"); a.press("save"); a.press("back")
+        self.assertEqual(a.text("name"), "AdaM")
+        a = self.start(); self.assertEqual(a.text("name"), "AdaM")
+
+    def test_broken_files(self):
+        a = self.start(); self.play(1, 1); self.hint(); self.play(1, 2); self.solve(); self.add("Ada"); self.go({"screen": "people"}); a.press("person-p1")
+        a.close(); self.app = None
+        files = sorted(self.folder.rglob("*.ini")); self.assertEqual(len(files), 5, files)
+        whole = {f: f.read_bytes() for f in files}
+        for broken in (b"", b"\x00\xff garbage [", b"[people]\nlist=[{]\n[General]\nrecord={\"best\":5}\ngames=[]\npuzzles={\"1-1\":\"4x4 0 1 B0B1\",\"1-2\":7}\nedition=1\n"):
+            for f in files:
+                for g, was in whole.items(): g.write_bytes(was)
+                f.write_bytes(broken)
+                a = self.start(); a.press("continue"); self.hint(); self.assertTrue(a.has("board"))
+
+    # ---- finding a puzzle
+    def test_levels_and_numbers(self):
+        a = self.start(); a.press("tier-3")
+        self.assertEqual(a.text("title"), "Hard"); self.assertFalse(a.find("earlier").isEnabled())
+        first = a.text("span"); a.press("later"); self.assertNotEqual(a.text("span"), first)
+        a.press("jump")
+        for c in "012345": a.press("key-" + c)
+        self.assertEqual(a.text("typed"), "12,345")
+        a.press("key-erase"); a.press("key-5"); a.press("key-go")
+        self.assertEqual(a.text("title"), "Hard 12,345"); self.assertEqual(self.said(), LOCKED["3-12345"])
+        a.press("back"); self.assertEqual(a.text("title"), "Hard"); self.assertTrue(a.has("level-12345"))
+        self.play(1, 999999); self.solve(); self.assertTrue(a.has("next"))
+        a.press("next"); self.assertTrue(a.has("board"))
+
+    def said(self):
+        p = self.app.puzzle()
+        letters = "STWBLR"
+        return f"{int(p['columns'])}x{int(p['rows'])} {int(p['home'])} {int(p['par'])} " + "".join(letters[int(q["kind"])] + str(int(q["at"])) for q in p["pieces"]) + "".join(f"X{c}" for c in range(30) if int(p["stones"]) >> c & 1)
+
+    def test_same_puzzles_as_everywhere(self):
+        """Qt's JavaScript makes the very puzzles that node made for tests/puzzles.json."""
+        engine = QQmlEngine(); c = QQmlComponent(engine)
+        c.setData(f'import QtQml\nimport "{QUrl.fromLocalFile(str(ROOT / "ui/Engine.js")).toString()}" as E\nQtObject {{ property int t; property int l; property string made: t ? E.text(E.make(t, l)) : "" }}'.encode(), QUrl("file:///probe.qml"))
+        probe = c.create(); self.assertIsNotNone(probe, c.errorString())
+        for name, text in LOCKED.items():
+            if name == "edition": continue
+            tier, level = map(int, name.split("-"))
+            if level <= 12 or level == 12345: 
+                probe.setProperty("t", 0); probe.setProperty("l", level); probe.setProperty("t", tier); self.assertEqual(probe.property("made"), text, name)
+
+    # ---- the tablet
+    def test_answers_while_it_works(self):
+        """Making a puzzle never keeps a tap waiting: no piece of the work is long."""
+        a = App(self.folder, wait=False); self.app = a
+        QMetaObject.invokeMethod(a.root, "show", Q_ARG("QVariant", [{"screen": "home"}, {"screen": "play", "tier": 5, "level": 12345}]))
+        longest, last, end = 0, time.perf_counter(), time.time() + 60
+        while not a.root.property("idle") and time.time() < end:
+            QTest.qWait(1); now = time.perf_counter(); longest = max(longest, now - last); last = now
+        self.assertLess(longest, 0.25)
+
+    def test_nothing_runs_when_idle(self):
+        a = self.start(); frames = []
+        a.view.frameSwapped.connect(lambda: frames.append(1))
+        for steps in ([], [{"screen": "levels", "tier": 1, "page": -1}], [{"screen": "play", "tier": 1, "level": 1}], [{"screen": "people"}], [{"screen": "help"}]):
+            self.go(*steps); QTest.qWait(150); frames.clear(); QTest.qWait(400)
+            self.assertEqual(len(frames), 0, steps)
+
+    def test_a_move_redraws_two_places(self):
+        """Only the block, where it was and what tells about it change; the rest of the panel need not flash."""
+        a = self.start(); self.play(3, 3); self.hint()
+        before = a.view.grabWindow(); self.hint(); after = a.view.grabWindow()
+        step = 9; points = [(x, y) for x in range(0, before.width(), step) for y in range(0, before.height(), step)]
+        changed = sum(before.pixel(x, y) != after.pixel(x, y) for x, y in points)
+        self.assertGreater(changed, 0); self.assertLess(changed / len(points), 0.2)
+
+    # ---- every screen, in every size
+    def test_geometry(self):
+        self.start(); self.play(1, 2); self.solve(); self.add("Maximilian Longe")
+        for n, (w, h) in enumerate(SIZES):
+            a = self.start(w, h)
+            for name, steps, act in (("home", [], None), ("levels", [{"screen": "levels", "tier": 1, "page": 0}], None), ("far", [{"screen": "levels", "tier": 5, "page": 9999}], None), ("jump", [{"screen": "jump", "tier": 1}], None),
+                                     ("play", [{"screen": "play", "tier": 1, "level": 1}], None), ("asking", [{"screen": "play", "tier": 1, "level": 10 + n}], "ask"), ("won", [{"screen": "play", "tier": 1, "level": 2}], "win"),
+                                     ("tall", [{"screen": "play", "tier": 4, "level": 1}], None), ("people", [{"screen": "people"}], None), ("name", [{"screen": "name", "who": ""}], None), ("help", [{"screen": "help"}], None)):
+                self.go(*steps)
+                if act == "ask": self.hint(); a.press("restart")
+                if act == "win": self.solve()
+                with self.subTest(f"{name} at {w} x {h}"): self.look(f"{name} at {w} x {h}", w, h)
+
+    def look(self, where, w, h):
+        a = self.app; window = QRectF(-1, -1, w + 2, h + 2)
+        faces = [(i.parentItem().objectName(), i.mapRectToScene(i.boundingRect())) for i in a.items() if i.objectName() == "face"]
+        whole = w * h >= 0.9 * 1620 * 2160
+        for n, (name, r) in enumerate(faces):
+            self.assertTrue(window.contains(r), f"{where}: {name} leaves the window: {r}")
+            self.assertGreaterEqual(min(r.width(), r.height()), 34, f"{where}: {name} is too small: {r}")
+            if not whole: self.assertFalse(r.intersects(QRectF(w - 100, h - 100, 100, 100)) and QRectF(w - 100, h - 100, 100, 100).contains(r.center()), f"{where}: {name} is under AppLoad's handle")
+            for other, s in faces[:n]:
+                x = r.intersected(s); self.assertFalse(x.width() > 1 and x.height() > 1, f"{where}: {name} lies on {other}")
+        for i in a.items():
+            if i.inherits("QQuickText") and i.property("text"):
+                tall = i.property("contentHeight"); r = i.mapRectToScene(QRectF(0, (i.height() - tall) / 2 if i.objectName() != "words" else 0, i.width(), tall))
+                self.assertLessEqual(i.property("contentWidth"), i.width() + 2, f"{where}: '{i.property('text')}' is cut off")
+                self.assertTrue(window.contains(r) or not r.width(), f"{where}: '{i.property('text')}' leaves the window: {r}")
+                self.assertGreaterEqual(i.property("fontInfo").property("pixelSize").toNumber(), 9, f"{where}: '{i.property('text')}' is tiny")
+        if a.has("board"):
+            b = a.find("board"); r = b.mapRectToScene(b.boundingRect())
+            self.assertTrue(window.contains(r), f"{where}: the board leaves the window")
+            for name, f in faces:
+                x = r.intersected(f); self.assertFalse(x.width() > 1 and x.height() > 1, f"{where}: the board lies under {name}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["list"]: print("\n".join("UiTest." + n for n in unittest.TestLoader().getTestCaseNames(UiTest)))
+    else: unittest.main()

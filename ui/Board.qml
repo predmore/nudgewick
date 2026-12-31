@@ -1,0 +1,116 @@
+import QtQuick
+import "Engine.js" as Engine
+import "Game.js" as Game
+import "Look.js" as Look
+
+// The tray with the blocks, for playing and as a small picture. It only shows and tells what was touched: Game.js has the rules.
+// A block is an item of its own, so a move redraws where it was and where it is, and nothing else.
+Item {
+    id: board
+    property var puzzle                 // null: an empty tray of the size `columns` x `rows`
+    property var game: null
+    property int columns: puzzle ? puzzle.columns : 4
+    property int rows: puzzle ? puzzle.rows : 5
+    property real cell: 100
+    property bool playing: false
+    property var hint: null             // { index, to }: shown on the block and on the floor
+    readonly property real rim: Math.max(3, Math.round(cell * 0.085))
+    readonly property bool solved: puzzle && game ? Game.solved(puzzle, game) : false
+    readonly property int openings: playing && puzzle && !hint ? Game.dots(puzzle, game) : 0
+    readonly property int target: hint ? Game.cells(puzzle, puzzle.pieces[hint.index].kind, hint.to) & ~Game.cells(puzzle, puzzle.pieces[hint.index].kind, game.at[hint.index]) : 0
+    signal tapped(int index)
+    signal stroked(int index, real right, real down)
+    signal opening(int cell)
+    signal stone
+
+    width: columns * cell + 2 * rim; height: rows * cell + 2 * rim
+    function xOf(at) { return at % columns * cell }
+    function yOf(at) { return Math.floor(at / columns) * cell }
+
+    Rectangle { anchors.fill: parent; radius: board.cell * 0.15 + board.rim * 0.8; color: "black" }
+    Rectangle { x: board.rim; y: board.rim; width: parent.width - 2 * x; height: parent.height - 2 * y; radius: board.cell * 0.15; color: "white" }
+    Item {
+        id: floor
+        x: board.rim; y: board.rim; width: board.columns * board.cell; height: board.rows * board.cell
+
+        // Wick's home: a rug on the floor.
+        Rectangle {
+            visible: !!board.puzzle
+            x: board.puzzle ? board.xOf(board.puzzle.home) + board.cell * 0.07 : 0; y: board.puzzle ? board.yOf(board.puzzle.home) + board.cell * 0.07 : 0
+            width: board.cell * 1.86; height: width; radius: board.cell * 0.12; color: Look.ROSE; border { color: "black"; width: Math.max(1, board.cell * 0.02) }
+            Rectangle { anchors { fill: parent; margins: board.cell * 0.09 } radius: board.cell * 0.08; color: "transparent"; border { color: "white"; width: board.cell * 0.045 } }
+        }
+        // Stones never move, and have no face.
+        Repeater {
+            model: board.puzzle ? board.columns * board.rows : 0
+            Item {
+                required property int index
+                visible: (board.puzzle.stones & 1 << index) !== 0
+                x: board.xOf(index); y: board.yOf(index); width: board.cell; height: board.cell
+                Rectangle {
+                    anchors { fill: parent; margins: board.cell * 0.02 } radius: board.cell * 0.3; color: "black"
+                    Rectangle { x: parent.width * 0.2; y: parent.height * 0.18; width: parent.width * 0.26; height: parent.width * 0.09; radius: height / 2; color: "white"; rotation: -18 }
+                }
+            }
+        }
+        Repeater {
+            model: board.puzzle ? board.puzzle.pieces : []
+            Block {
+                required property int index
+                required property var modelData
+                readonly property int at: board.game ? board.game.at[index] : modelData.at
+                objectName: "block-" + index; z: big ? 2 : 0
+                kind: modelData.kind; cell: board.cell; x: board.xOf(at); y: board.yOf(at)
+                marked: !!board.hint && board.hint.index === index
+                awake: big && !board.solved
+                lookX: big ? Math.sign(board.puzzle.home % board.columns - at % board.columns) : 0
+                lookY: big ? Math.sign(Math.floor(board.puzzle.home / board.columns) - Math.floor(at / board.columns)) : 0
+            }
+        }
+        // Where the block slid last could go on to, or back; and where a hint leads.
+        Repeater {
+            model: board.playing && board.puzzle ? board.columns * board.rows : 0
+            Rectangle {
+                required property int index
+                readonly property bool aim: (board.target & 1 << index) !== 0
+                z: 3; visible: aim || (board.openings & 1 << index) !== 0
+                width: board.cell * (aim ? 0.34 : 0.13); height: width; radius: width / 2; color: aim ? "white" : "black"; border { color: "black"; width: aim ? board.cell * 0.05 : 0 }
+                x: board.xOf(index) + (board.cell - width) / 2; y: board.yOf(index) + (board.cell - height) / 2
+            }
+        }
+        // The corners of the rug lie over the neighbors, so home can be found while they stand on it. Wick stands over them.
+        Item {
+            id: corners
+            visible: !!board.puzzle && !board.solved; z: 1
+            x: board.puzzle ? board.xOf(board.puzzle.home) : 0; y: board.puzzle ? board.yOf(board.puzzle.home) : 0; width: 2 * board.cell; height: width
+            readonly property real arm: board.cell * 0.42
+            readonly property real thick: Math.max(4, board.cell * 0.13)
+            readonly property real edge: Math.max(1, board.cell * 0.026)
+            Repeater {
+                model: 16       // for each corner two black arms, then two pink ones a little smaller
+                Rectangle {
+                    required property int index
+                    readonly property int corner: index % 4
+                    readonly property int part: Math.floor(index / 4)
+                    readonly property real inset: part > 1 ? corners.edge : 0
+                    readonly property real length: corners.arm - 2 * inset
+                    readonly property real breadth: corners.thick - 2 * inset
+                    color: part > 1 ? Look.ROSE : "black"; radius: breadth * 0.3
+                    width: part % 2 ? breadth : length; height: part % 2 ? length : breadth
+                    x: corner % 2 ? parent.width - width - inset : inset; y: corner > 1 ? parent.height - height - inset : inset
+                }
+            }
+        }
+    }
+    MouseArea {
+        objectName: "tray"; enabled: board.playing; anchors.fill: floor
+        property point from
+        function cellAt(p) { return Math.max(0, Math.min(board.columns - 1, Math.floor(p.x / board.cell))) + board.columns * Math.max(0, Math.min(board.rows - 1, Math.floor(p.y / board.cell))) }
+        onPressed: m => from = Qt.point(m.x, m.y)
+        onReleased: m => {
+            const at = cellAt(from), index = Game.blockOn(board.puzzle, board.game, at), right = (m.x - from.x) / board.cell, down = (m.y - from.y) / board.cell
+            if (index >= 0) { if (Math.max(Math.abs(right), Math.abs(down)) > 0.35) board.stroked(index, right, down); else board.tapped(index) }
+            else if (board.puzzle.stones & 1 << at) board.stone(); else board.opening(at)
+        }
+    }
+}

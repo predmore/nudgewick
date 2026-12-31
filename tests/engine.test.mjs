@@ -1,0 +1,103 @@
+// How puzzles are made and solved. TIER=1..5 looks at one difficulty, so that all can run side by side (tests/run.sh).
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import test from 'node:test'
+import { load } from './load.mjs'
+import { FILE, LEVELS } from './puzzles.mjs'
+
+const Engine = load('Engine.js')
+const locked = JSON.parse(fs.readFileSync(FILE, 'utf8'))
+const tiers = Engine.TIERS.filter(t => !process.env.TIER || t.id === Number(process.env.TIER))
+const plain = x => JSON.parse(JSON.stringify(x))
+
+// A solver that shares nothing with the app's: boards are strings of letters, and it searches from the start. The same
+// letter stands for all blocks of a kind, so boards that look alike are one.
+function fewest(p) {
+  const W = p.columns, H = p.rows, SIZE = [[1, 1], [1, 2], [2, 1], [2, 2], [1, 3], [3, 1]]
+  const draw = blocks => {
+    const g = Array(W * H).fill('.')
+    for (let c = 0; c < W * H; c++) if (p.stones >> c & 1) g[c] = '#'
+    for (const [kind, x, y] of blocks) for (let j = 0; j < SIZE[kind][1]; j++) for (let i = 0; i < SIZE[kind][0]; i++) {
+      assert.equal(g[(y + j) * W + x + i], '.', 'blocks overlap')
+      g[(y + j) * W + x + i] = i || j ? 'v' : String(kind)
+    }
+    return g.join('')
+  }
+  const home = blocks => blocks.some(([kind, x, y]) => kind === 3 && y * W + x === p.home)
+  let front = [p.pieces.map(q => [q.kind, q.at % W, Math.floor(q.at / W)])]
+  const seen = new Set([draw(front[0])])
+  for (let moves = 0; front.length; moves++) {
+    if (front.some(home)) return moves
+    const next = []
+    for (const blocks of front) blocks.forEach(([kind, x0, y0], n) => {
+      const others = draw(blocks.filter((_, i) => i !== n)), [w, h] = SIZE[kind], been = new Set([x0 + ',' + y0]), way = [[x0, y0]]
+      for (const [x, y] of way) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = x + dx, b = y + dy
+        if (a < 0 || b < 0 || a + w > W || b + h > H || been.has(a + ',' + b)) continue
+        let free = true
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (others[(b + j) * W + a + i] !== '.') free = false
+        if (!free) continue
+        been.add(a + ',' + b); way.push([a, b])
+        const now = blocks.map((q, i) => i === n ? [kind, a, b] : q), look = draw(now)
+        if (!seen.has(look)) { seen.add(look); next.push(now) }
+      }
+    })
+    front = next
+  }
+  return -1
+}
+
+for (const t of tiers) {
+  test(t.name + ': released puzzles never change', () => {
+    assert.equal(locked.edition, Engine.EDITION)
+    for (const level of LEVELS) assert.equal(Engine.text(Engine.make(t.id, level)), locked[t.id + '-' + level], `${t.name} ${level}`)
+  })
+  test(t.name + ': the fewest moves are the fewest moves', () => {
+    for (const level of LEVELS.slice(0, 12).concat(12345)) {
+      const p = Engine.make(t.id, level)
+      assert.equal(fewest(p), p.par, `${t.name} ${level}`)
+    }
+  })
+  test(t.name + ': every puzzle is as hard as its level asks, and the hints lead home in that many moves', () => {
+    const seen = new Set()
+    for (let level = 1; level <= 60; level++) {
+      const p = Engine.make(t.id, level), [least, most] = Engine.range(t, level), b = Engine.board(p.columns, p.rows)
+      assert.ok(p.par >= least && p.par <= most, `${t.name} ${level}: ${p.par}`)
+      seen.add(Engine.text(p))
+      const s = new Engine.Solver(p, p.pieces)
+      while (!s.work(100)) { }
+      assert.equal(s.path.length, p.par)
+      const now = plain(p.pieces)
+      for (const { index, to } of s.path) {
+        assert.ok(Engine.reach(b, now, p.stones, index).includes(to), 'a hint that cannot be done')
+        now[index].at = to
+      }
+      assert.equal(now.find(q => q.kind === Engine.BIG).at, p.home)
+      assert.deepEqual(plain(Engine.parse(t.id, level, Engine.text(p))), plain(p))
+    }
+    assert.ok(seen.size >= 59, `${60 - seen.size} of 60 puzzles are not new`)
+  })
+  test(t.name + ': how the work is divided does not matter', () => {
+    for (const level of [1, 7]) {
+      const m = new Engine.Maker(t.id, level)
+      for (let n = 1; !m.work(n % 37 + 1); n++) { }
+      assert.equal(Engine.text(m.puzzle), Engine.text(Engine.make(t.id, level)))
+    }
+  })
+}
+
+if (tiers.some(t => t.id === 1)) {
+  test('what is not a puzzle is refused', () => {
+    for (const s of ['', 'x', '4x5 13 24', '9x9 0 1 B0', '4x4 0 1 S0', '4x4 0 1 B0B2', '4x4 0 1 B0S1', '4x4 3 1 B0', '4x4 99 1 B0', '4x4 0 1 B3', '4x4 5 1 B0X5', null, undefined]) assert.equal(Engine.parse(1, 1, s), null, String(s))
+  })
+  test('levels get harder, and stay within their range for ever', () => {
+    for (const t of Engine.TIERS) {
+      let last = [0, 0]
+      for (let level = 1; level < 50; level++) {
+        const r = Engine.range(t, level)
+        assert.ok(r[0] >= last[0] && r[1] >= last[1] && r[0] <= r[1]); last = r
+      }
+      assert.deepEqual(plain(Engine.range(t, 999999)), plain(t.moves[1]))
+    }
+  })
+}

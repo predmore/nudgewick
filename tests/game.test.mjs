@@ -1,0 +1,111 @@
+// The rules of play, and the people who play.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { load } from './load.mjs'
+
+const Engine = load('Engine.js'), Game = load('Game.js', { Engine }), People = load('People.js')
+const plain = x => JSON.parse(JSON.stringify(x))
+// B B . .     Wick, and a small one that has the rest of the board to itself but for a stone
+// B B S .
+// . . . X
+const open = Engine.parse(1, 1, '4x3 6 1 B0S6X11')
+const at = s => plain(s.at)
+
+test('tapping goes through all places of a block and back, and is one move', () => {
+  let s = Game.fresh(open), seen = []
+  for (let n = 0; n < 20; n++) {
+    s = Game.slide(s, 1, Game.tapped(open, s, 1))
+    if (s.at[1] === 6) break
+    seen.push(s.at[1])
+    assert.equal(Game.moves(s), 1)
+  }
+  assert.deepEqual(seen.sort((a, b) => a - b), [2, 3, 7, 8, 9, 10])
+  assert.equal(Game.moves(s), 0, 'back where it was: no move')
+})
+test('a block that is tapped on goes straight ahead before it turns', () => {
+  const p = Engine.parse(1, 1, '5x3 3 1 S5B3')        // from the left edge of a free board: a step right, then on to the right
+  const way = plain(Engine.reach(Game.grid(p), Game.pieces(p, Game.fresh(p)), 0, 0))
+  assert.equal(way[0], 6); assert.ok(way.indexOf(7) < way.indexOf(1))
+})
+test('a block that is shut in does not move', () => {
+  const p = Engine.parse(1, 1, '3x3 1 1 S0B1S3W6S8')
+  assert.equal(Game.tapped(p, Game.fresh(p), 0), -1)
+  assert.equal(Game.stroked(p, Game.fresh(p), 0, 1, 0), -1)
+})
+test('a stroke goes the way of the finger and as far', () => {
+  const s = Game.fresh(open)
+  assert.equal(Game.stroked(open, s, 1, 0, -1), 2)
+  assert.equal(Game.stroked(open, s, 1, 1, 0), 7)
+  assert.equal(Game.stroked(open, s, 1, -0.6, 0), 9, 'nothing straight to the left, but around the corner')
+  assert.equal(Game.stroked(open, s, 0, 0, 1), 4)
+  assert.equal(Game.stroked(open, s, 0, 0, -1), -1)
+})
+test('an opening calls the only block that can come, or the one in hand', () => {
+  const s = Game.fresh(open)
+  assert.deepEqual(plain(Game.called(open, s, 3)), { index: 1, to: 3 })
+  assert.equal(Game.called(open, s, 8).index, -1, 'both can get there')
+  assert.deepEqual(plain(Game.called(open, Game.slide(s, 1, 10), 8)), { index: 1, to: 8 })
+  const shut = Engine.parse(1, 1, '3x3 0 1 B0X2X5X6X7')
+  assert.equal(Game.called(shut, Game.fresh(shut), 8), null)
+})
+test('undo and redo take whole moves', () => {
+  let s = Game.fresh(open)
+  s = Game.slide(s, 1, 10); s = Game.slide(s, 1, 9); s = Game.slide(s, 1, 3); s = Game.slide(s, 0, 1)
+  assert.equal(Game.moves(s), 2)
+  s = Game.undo(s); assert.deepEqual(at(s), [0, 3])
+  s = Game.undo(s); assert.deepEqual(at(s), [0, 6]); assert.equal(Game.undo(s), s)
+  s = Game.redo(Game.redo(s)); assert.deepEqual(at(s), [1, 3]); assert.equal(Game.redo(s), s)
+  assert.equal(Game.slide(Game.undo(s), 1, 2).redo.length, 0)
+})
+test('stars', () => {
+  assert.equal(Game.stars(10, 10, 0), 3); assert.equal(Game.stars(10, 10, 1), 2); assert.equal(Game.stars(15, 10, 0), 2)
+  assert.equal(Game.stars(16, 10, 0), 1); assert.equal(Game.stars(4, 3, 0), 2)
+})
+test('a game is kept as text, and a broken one starts anew', () => {
+  const p = Engine.make(2, 5)
+  let s = Game.fresh(p), roll = 7
+  for (let n = 0; n < 60; n++) {
+    roll = roll * 48271 % 2147483647
+    const to = Game.tapped(p, s, roll % p.pieces.length)
+    if (to >= 0) s = Game.slide(s, roll % p.pieces.length, to)
+    if (n % 9 === 8) s = Game.undo(Game.undo(s))
+  }
+  s = Game.hinted(s)
+  assert.deepEqual(plain(Game.parse(p, Game.text(s))), plain(s))
+  for (const bad of ['', '{', 'null', '[]', '{"undo":[[0,0,99]],"redo":[]}', '{"undo":[["x",0,1]],"redo":[]}', '{"undo":[1],"redo":[]}', Game.text(s).replace(/\[\d+,/, '[99,')])
+    assert.deepEqual(plain(Game.parse(p, bad)), plain(Game.fresh(p)), bad)
+})
+test('solving by hints from anywhere counts right', () => {
+  const p = Engine.make(3, 2)
+  let s = Game.fresh(p)
+  for (let n = 0; n < p.par; n++) {
+    const solver = new Engine.Solver(p, Game.pieces(p, s))
+    while (!solver.work(50)) { }
+    assert.equal(solver.path.length, p.par - n)
+    s = Game.slide(s, solver.path[0].index, solver.path[0].to)
+  }
+  assert.ok(Game.solved(p, s)); assert.equal(Game.moves(s), p.par)
+})
+
+test('people: names, numbers and broken lists', () => {
+  let p = People.first()
+  p = People.add(p, '  Ada   Lovelace the First ', () => false)
+  assert.equal(People.person(p, 'p2').name, 'Ada Lovelace the'); assert.equal(p.active, 'p2')
+  p = People.add(p, 'Ben', id => id === 'p3')
+  assert.equal(p.active, 'p4', 'p3 has files, though nobody knows them')
+  assert.match(People.problem(p, 'ben', ''), /already/); assert.equal(People.problem(p, 'ben', 'p4'), ''); assert.notEqual(People.problem(p, ' ', ''), '')
+  assert.deepEqual(plain(People.parse(JSON.stringify(p.list), p.next, p.active)), plain(p))
+  assert.equal(People.parse('{', 1, 'p1'), null); assert.equal(People.parse('[{"id":"../x"}]', 1, 'p1'), null)
+  assert.deepEqual(plain(People.parse('[{"id":"p7","name":""},{"id":"p7"},5]', 2, 'p9')), { list: [{ id: 'p7', name: 'Player 7' }], next: 8, active: 'p7' })
+})
+test('records keep the best, and what is broken stays out', () => {
+  let r = People.freshRecord()
+  r = People.withResult(r, 3, 12, [40, 2, 0]); r = People.withResult(r, 3, 12, [45, 2, 0]); assert.deepEqual(plain(People.best(r, 3, 12)), [40, 2, 0])
+  r = People.withResult(r, 3, 12, [30, 3, 0]); r = People.withResult(r, 3, 12, [30, 2, 1]); assert.deepEqual(plain(People.best(r, 3, 12)), [30, 3, 0])
+  r = People.withLast(People.withResult(r, 1, 1, [9, 1, 0]), 3, 12)
+  assert.deepEqual(plain(People.sum(r, 0)), { solved: 2, stars: 4 }); assert.deepEqual(plain(People.sum(r, 3)), { solved: 1, stars: 3 })
+  assert.deepEqual(plain(People.offered(r)), { tier: 3, level: 13 })
+  assert.deepEqual(plain(People.parseRecord(People.recordText(r))), plain(r))
+  assert.deepEqual(plain(People.parseRecord('{"best":{"9-1":[1,3,0],"1-0":[1,3,0],"1-2":[0,3,0],"1-3":[5,9,0],"__proto__":[1,1,1],"1-4":[5,2]},"last":{"tier":8,"level":1}}')), { best: { '1-4': [5, 2, 0] }, last: { tier: 1, level: 1 } })
+  assert.deepEqual(plain(People.parseRecord('[')), plain(People.freshRecord()))
+})
