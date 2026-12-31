@@ -24,18 +24,20 @@ var WIDTH = [1, 1, 2, 2, 1, 3]
 var HEIGHT = [1, 2, 1, 2, 3, 1]
 
 // ---- The difficulties. Their `id` is part of the seed: never change it.
-//   boards    [columns, rows, openings, stones], one is picked for each puzzle
+//   boards    [columns, rows, openings, stones], one is picked for each puzzle: the first two levels have the first one, and
+//             every three levels another one joins
 //   moves     the smallest number of moves asked for, [from, to], at the first level and at level `ramp` and later
 //   positions how many positions must be within reach, [from, to]: few make a puzzle that solves itself
 //   wide      how many positions may wait for their neighbors at a time. Where one move leads to ever more others, the big
 //             square gets home soon; a long way home is a narrow one. Giving up on wide boards early finds one ten times faster
 //   long      how many blocks of three cells there may be
+//   trip      how many cells home is away at least, across and down
 var TIERS = [
-    { id: 1, name: "Easy",   ramp: 20, boards: [[4, 4, 3, 0], [4, 4, 3, 1], [4, 5, 3, 2], [5, 4, 3, 2]], moves: [[3, 4], [8, 11]], positions: [20, 1500], wide: 200, long: 0 },
-    { id: 2, name: "Medium", ramp: 25, boards: [[4, 5, 2, 0], [4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2]], moves: [[10, 13], [17, 22]], positions: [60, 2000], wide: 80, long: 1 },
-    { id: 3, name: "Hard",   ramp: 30, boards: [[4, 5, 2, 0], [4, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 2]], moves: [[23, 27], [33, 40]], positions: [150, 2500], wide: 80, long: 1 },
-    { id: 4, name: "Expert", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [5, 6, 2, 3]], moves: [[40, 45], [50, 58]], positions: [250, 3000], wide: 80, long: 1 },
-    { id: 5, name: "Master", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [4, 6, 2, 2]], moves: [[58, 64], [66, 120]], positions: [400, 4000], wide: 100, long: 1 }
+    { id: 1, name: "Easy",   ramp: 20, boards: [[4, 4, 3, 0], [4, 4, 3, 1], [4, 5, 3, 2], [5, 4, 3, 2]], moves: [[3, 4], [8, 11]], positions: [20, 1500], wide: 200, long: 0, trip: 2 },
+    { id: 2, name: "Medium", ramp: 25, boards: [[4, 5, 2, 0], [4, 5, 2, 1], [5, 4, 2, 1], [5, 5, 2, 2]], moves: [[10, 13], [17, 22]], positions: [60, 2000], wide: 80, long: 1, trip: 3 },
+    { id: 3, name: "Hard",   ramp: 30, boards: [[4, 5, 2, 0], [4, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 2]], moves: [[23, 27], [33, 40]], positions: [150, 2500], wide: 80, long: 1, trip: 3 },
+    { id: 4, name: "Expert", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [5, 6, 2, 3]], moves: [[40, 45], [50, 58]], positions: [250, 3000], wide: 80, long: 1, trip: 2 },
+    { id: 5, name: "Master", ramp: 30, boards: [[4, 5, 2, 1], [5, 5, 2, 1], [5, 5, 2, 2], [4, 6, 2, 1], [4, 6, 2, 2]], moves: [[58, 64], [66, 120]], positions: [400, 4000], wide: 100, long: 1, trip: 2 }
 ]
 function tier(id) { return TIERS[id - 1] }
 // The range of moves for a level: it rises evenly up to the level `ramp`.
@@ -198,7 +200,7 @@ function Maker(tierId, level) {
     this.level = level
     this.roll = dice(tierId, level)
     this.range = range(this.tier, level)
-    this.size = this.tier.boards[this.roll(this.tier.boards.length)]
+    this.size = this.tier.boards[this.roll(Math.min(this.tier.boards.length, 1 + Math.floor(level / 3)))]
     this.walk = null                    // the board at hand
     this.homes = null                   // places for the big square that have not been looked at, once all positions are known
     this.room = new Walk(board(this.size[0], this.size[1]), this.tier.positions[1], this.tier.wide)
@@ -258,7 +260,7 @@ Maker.prototype.choose = function (home) {
     for (var i = 0; i < w.count; i++) {
         if (d.moves[i] !== asked) continue
         var b = w.big(i), away = Math.abs(b % columns - home % columns) + Math.abs(Math.floor(b / columns) - Math.floor(home / columns))
-        if (away >= 2) starts.push(i)           // the big square should have somewhere to go
+        if (away >= this.tier.trip) starts.push(i)
     }
     if (!starts.length) return
     this.puzzle = { tier: this.tier.id, level: this.level, columns: columns, rows: w.board.rows, stones: this.stones, home: home, par: asked, pieces: w.pieces(starts[roll(starts.length)]) }
