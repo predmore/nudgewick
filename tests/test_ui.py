@@ -51,18 +51,23 @@ class UiTest(unittest.TestCase):
         for c in name: self.app.press("key-space" if c == " " else "key-" + c.upper())
         self.app.press("save")
 
+    def moves(self): return len(self.app.game()["undo"])
+    def page(self, name): return self.app.js(self.app.find("play"), name)
+
     # ---- playing
     def test_first_puzzle_by_taps(self):
         a = self.start()
         self.assertEqual(a.text("offer"), "Easy 1")
         a.press("continue")
-        self.assertIn("Bring Wick", a.text("news"))
+        self.assertIn("Tap a block", a.text("teach"))
         par = int(a.puzzle()["par"])
         self.assertEqual(self.solve(), par)
-        self.assertEqual(a.text("moves"), str(par))
-        self.assertIn(f"home in {par}", a.text("news"))
+        self.assertEqual(self.moves(), par)
+        self.assertFalse(a.has("teach"), "words only while somebody learns")
+        self.assertEqual(a.find("stars").property("n"), 2, "a hint costs the third star")
+        self.assertEqual(a.text("headline"), "Well done!")
         a.press("next")
-        self.assertEqual(a.text("title"), "Easy 2")
+        self.assertEqual(a.text("title"), "Easy 2"); self.assertFalse(a.has("teach"))
         a.press("back")
         self.assertEqual(a.text("offer"), "Easy 2")
 
@@ -72,12 +77,23 @@ class UiTest(unittest.TestCase):
         self.assertEqual(self.solve(), a.puzzle()["par"])
         a.press("levels")
         self.assertTrue(a.has("level-3"))
-        self.assertEqual(a.text("sum"), "1 solved")
+        self.assertEqual(a.text("sum"), "2")
     def test_solves_easy(self): self.solves(1)
     def test_solves_medium(self): self.solves(2)
     def test_solves_hard(self): self.solves(3)
     def test_solves_expert(self): self.solves(4)
     def test_solves_master(self): self.solves(5)
+
+    def test_houses_and_harder(self):
+        """A house of the street plays at once; Harder goes up a difficulty, and Master has none."""
+        a = self.start()
+        a.press("tier-2"); self.assertEqual(a.text("title"), "Medium 1")
+        self.solve(); a.press("harder"); self.assertEqual(a.text("title"), "Hard 1")
+        self.hint(); a.press("back")
+        a.press("tier-2"); self.assertEqual(a.text("title"), "Medium 2")
+        a.press("back"); a.press("tier-3"); self.assertEqual(a.text("title"), "Hard 1", "the begun one is resumed")
+        self.assertEqual(self.moves(), 1)
+        self.play(5, 1); self.solve(); self.assertFalse(a.has("harder")); self.assertTrue(a.has("next"))
 
     def test_tap_again_and_undo(self):
         a = self.start(); self.play(1, 1)
@@ -86,26 +102,26 @@ class UiTest(unittest.TestCase):
         for i in range(len(start)):
             a.press(f"block-{i}")
             if list(a.game()["at"]) != start: moved = i; break
-            self.assertIn("No room", a.text("news")); self.assertEqual(a.text("moves"), "0")
+            self.assertEqual(self.page("cross"), i, "a block that cannot move pulls a face"); self.assertEqual(self.moves(), 0)
         self.assertIsNotNone(moved)
-        self.assertEqual(a.text("moves"), "1")
+        self.assertEqual(self.page("cross"), -1); self.assertEqual(self.moves(), 1)
         for _ in range(8):      # through all its places, and back
             a.press(f"block-{moved}")
             if list(a.game()["at"]) == start: break
-            self.assertEqual(a.text("moves"), "1")
-        self.assertEqual(a.text("moves"), "0"); self.assertEqual(list(a.game()["at"]), start)
+            self.assertEqual(self.moves(), 1)
+        self.assertEqual(self.moves(), 0); self.assertEqual(list(a.game()["at"]), start)
         a.press(f"block-{moved}"); there = list(a.game()["at"])
         a.press("undo"); self.assertEqual(list(a.game()["at"]), start)
-        a.press("redo"); self.assertEqual(list(a.game()["at"]), there)
-        a.press("restart"); self.assertIn("over?", a.text("news")); a.press("cancel"); self.assertEqual(list(a.game()["at"]), there)
-        a.press("restart"); a.press("confirm"); self.assertEqual(list(a.game()["at"]), start)
+        a.press(f"block-{moved}"); self.assertEqual(list(a.game()["at"]), there)
+        a.press("restart"); self.assertTrue(self.page("asking")); a.press("cancel"); self.assertEqual(list(a.game()["at"]), there)
+        a.press("restart"); a.press("confirm"); self.assertEqual(list(a.game()["at"]), start); self.assertFalse(self.page("asking"))
 
-    def test_stroke_finger_and_openings(self):
-        a = self.start(); self.play(1, 1)
+    def test_swipe_finger_and_openings(self):
+        a = self.start(); self.play(1, 3)
         p, game = a.puzzle(), a.game()
         a.press("hint"); hint = a.js(a.find("play"), "hint")
         i, to, at, w = int(hint["index"]), int(hint["to"]), int(game["at"][int(hint["index"])]), int(p["columns"])
-        a.stroke(at, to % w - at % w, to // w - at // w)
+        a.swipe(at, to % w - at % w, to // w - at // w)
         self.assertEqual(int(a.game()["at"][i]), to)
         a.press("undo")
         a.press(f"block-{i}", touch=True)
@@ -113,15 +129,15 @@ class UiTest(unittest.TestCase):
         a.press("undo")
         openings = [c for c in range(w * int(p["rows"])) if self.blank(c)]
         a.tap(a.cell(openings[0]))
-        self.assertTrue(a.text("news") or a.text("moves") == "1")
+        self.assertLessEqual(self.moves(), 1)
         stones = int(p["stones"])
-        if stones:
-            a.tap(a.cell(next(c for c in range(30) if stones >> c & 1)))
-            self.assertIn("stone", a.text("news"))
+        self.assertTrue(stones, "Easy 3 has a stone")
+        before = a.game()
+        a.tap(a.cell(next(c for c in range(30) if stones >> c & 1)))
+        self.assertEqual(a.game(), before, "a stone never moves")
 
     def blank(self, cell):
         a = self.app; at = a.cell(cell)
-        board = a.find("board"); size = board.property("cell")
         for i in a.items():
             if i.objectName().startswith("block-") and i.mapRectToScene(i.boundingRect()).contains(at): return False
         return not int(a.puzzle()["stones"]) >> cell & 1
@@ -130,7 +146,7 @@ class UiTest(unittest.TestCase):
         """A solved board takes no more moves, and can be played again."""
         a = self.start(); self.play(1, 2); self.solve()
         at = list(a.game()["at"]); a.press("block-0"); self.assertEqual(list(a.game()["at"]), at)
-        a.press("again"); self.assertEqual(a.text("moves"), "0"); self.assertFalse(a.find("play").property("won"))
+        a.press("again"); self.assertEqual(self.moves(), 0); self.assertFalse(a.find("play").property("won"))
         self.assertTrue(a.has("undo"))
 
     def test_quick_taps(self):
@@ -143,7 +159,7 @@ class UiTest(unittest.TestCase):
         a.settle(); self.assertIsNone(a.js(a.find("play"), "hint"))
         a.press("back", wait=False); a.settle()
         self.assertTrue(a.has("home"))
-        a.press("tier-5", wait=False); a.press("level-9", wait=False); a.press("back", wait=False); a.settle(); self.assertTrue(a.has("levels"))
+        a.press("tier-5", wait=False); a.press("levels", wait=False); a.press("level-9", wait=False); a.press("back", wait=False); a.settle(); self.assertTrue(a.has("levels"))
 
     # ---- what stays
     def test_everything_is_kept(self):
@@ -153,8 +169,8 @@ class UiTest(unittest.TestCase):
         a = self.start()        # nothing was closed in an orderly way: every move was written at once
         self.assertEqual(a.text("offer"), "Medium 4")
         a.press("continue")
-        self.assertEqual(a.game(), before); self.assertIn("Welcome back", a.text("news"))
-        a.press("undo"); self.assertEqual(a.text("moves"), "3")
+        self.assertEqual(a.game(), before)
+        a.press("undo"); self.assertEqual(self.moves(), 3)
 
     def test_killed_after_a_tap(self):
         script = f"""
@@ -163,16 +179,15 @@ sys.path.insert(0, {str(ROOT / 'tests')!r})
 from app import App
 a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hint"); os.kill(os.getpid(), 9)"""
         subprocess.run([sys.executable, "-c", script], capture_output=True)
-        a = self.start(); a.press("continue"); self.assertEqual(a.text("moves"), "1")
+        a = self.start(); a.press("continue"); self.assertEqual(self.moves(), 1)
 
-    def test_people_are_apart_and_compared(self):
+    def test_people_are_apart(self):
         a = self.start(); self.play(1, 1); self.solve()
         self.add("Ada")
-        self.assertEqual(a.text("name"), "Ada"); self.assertFalse(a.has("solved")); self.assertEqual(a.text("offer"), "Easy 1")
-        a.press("continue"); self.assertEqual(a.text("moves"), "0")
-        self.assertEqual(a.text("record"), a.text("par"), "Player 1's best is shown")
-        self.solve(); self.assertIn("Player 1", a.text("table")); self.assertIn("Ada", a.text("table"))
-        self.go({"screen": "people"}); a.press("person-p1"); self.assertEqual(a.text("name"), "Player 1"); self.assertTrue(a.has("solved"))
+        self.assertEqual(a.text("name"), "Ada"); self.assertFalse(a.has("stars-1")); self.assertEqual(a.text("offer"), "Easy 1")
+        a.press("continue"); self.assertEqual(self.moves(), 0); self.assertTrue(a.has("teach"), "Ada's first puzzle")
+        self.solve()
+        self.go({"screen": "people"}); a.press("person-p1"); self.assertEqual(a.text("name"), "Player 1"); self.assertEqual(a.text("stars-1"), "2")
         self.go({"screen": "people"}); a.press("rename-p1")
         for _ in range(8): a.press("key-erase")
         for c in "ada": a.press("key-" + c.upper())
@@ -194,7 +209,8 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
 
     # ---- finding a puzzle
     def test_levels_and_numbers(self):
-        a = self.start(); a.press("tier-3")
+        a = self.start(); a.press("tier-3"); self.assertEqual(a.text("title"), "Hard 1")
+        a.press("levels")
         self.assertEqual(a.text("title"), "Hard"); self.assertFalse(a.find("earlier").isEnabled())
         first = a.text("span"); a.press("later"); self.assertNotEqual(a.text("span"), first)
         a.press("jump")

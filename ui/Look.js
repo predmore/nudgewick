@@ -19,5 +19,4 @@ function tier(id) { return TIERS[id - 1] }
 var PEOPLE = [ORANGE, SKY, ROSE, GREEN, YELLOW, LILAC, MINT, RED, SAND, BLUE]
 function person(id) { return PEOPLE[(Number(String(id).slice(1)) + PEOPLE.length - 1) % PEOPLE.length] }
 
-function count(n, one, many) { return n + " " + (n === 1 ? one : many || one + "s") }
 function thousands(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ",") }

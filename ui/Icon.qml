@@ -4,7 +4,8 @@ import QtQuick
 Image {
     property string name
     property bool white: false
+    property bool off: false            // gray: it cannot be used now
     height: width
-    source: name ? "icons/" + name + (white ? "-white" : "") + ".png" : ""
+    source: name ? "icons/" + name + (off ? "-off" : white ? "-white" : "") + ".png" : ""
     sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(width)))
 }

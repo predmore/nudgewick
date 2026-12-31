@@ -3,8 +3,9 @@ import "Engine.js" as Engine
 import "Game.js" as Game
 import "Look.js" as Look
 
-// The tray with the blocks, for playing and as a small picture. It only shows and tells what was touched: Game.js has the rules.
-// A block is an item of its own, so a move redraws where it was and where it is, and nothing else.
+// The house with the blocks inside, for playing and as a small picture. It only shows and tells what was touched: Game.js has
+// the rules. A block is an item of its own, so a move redraws where it was and where it is, and nothing else. With `roof`, a
+// roof of blocks stands above the walls, outside the item: `roofH` high, `eaves` wider on each side.
 Item {
     id: board
     property var puzzle                 // null: an empty tray of the size `columns` x `rows`
@@ -14,12 +15,18 @@ Item {
     property real cell: 100
     property bool playing: false
     property var hint: null             // { index, to }: shown on the block and on the floor
+    property bool roof: false
+    property int tier: 1                // the color of the roof
+    readonly property real roofH: roof ? Math.round(cell * 0.85) : 0
+    readonly property real eaves: roof ? Math.round(cell * 0.22) : 0
+    property int cross: -1              // the block that could not move, until the next touch
+    readonly property int hand: playing && game ? Game.hand(game) : -1      // the block slid last
     readonly property real rim: Math.max(3, Math.round(cell * 0.085))
     readonly property bool solved: puzzle && game ? Game.solved(puzzle, game) : false
     readonly property int openings: playing && puzzle && !hint ? Game.dots(puzzle, game) : 0
     readonly property int target: hint ? Game.cells(puzzle, puzzle.pieces[hint.index].kind, hint.to) & ~Game.cells(puzzle, puzzle.pieces[hint.index].kind, game.at[hint.index]) : 0
     signal tapped(int index)
-    signal stroked(int index, real right, real down)
+    signal swiped(int index, real right, real down)
     signal opening(int cell)
     signal stone
 
@@ -27,6 +34,11 @@ Item {
     function xOf(at) { return at % columns * cell }
     function yOf(at) { return Math.floor(at / columns) * cell }
 
+    Image {             // the roof, a picture from tools/icons.py for this difficulty and width
+        visible: board.roof; source: board.roof ? "icons/roof-" + board.tier + "-" + (board.columns > 4 ? 5 : 4) + ".png" : ""
+        x: -board.eaves; y: -board.roofH + board.rim * 0.5; width: board.width + 2 * board.eaves; height: board.roofH
+        sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
+    }
     Rectangle { anchors.fill: parent; radius: board.cell * 0.15 + board.rim * 0.8; color: "black" }
     Rectangle { x: board.rim; y: board.rim; width: parent.width - 2 * x; height: parent.height - 2 * y; radius: board.cell * 0.15; color: "white" }
     Item {
@@ -62,7 +74,9 @@ Item {
                 objectName: "block-" + index; z: big ? 2 : 0
                 kind: modelData.kind; cell: board.cell; x: board.xOf(at); y: board.yOf(at)
                 marked: !!board.hint && board.hint.index === index
-                awake: big && !board.solved
+                awake: big ? !board.solved : index === board.hand
+                cross: index === board.cross
+                tucked: big && board.solved
                 lookX: big ? Math.sign(board.puzzle.home % board.columns - at % board.columns) : 0
                 lookY: big ? Math.sign(Math.floor(board.puzzle.home / board.columns) - Math.floor(at / board.columns)) : 0
             }
@@ -82,7 +96,9 @@ Item {
         Item {
             id: corners
             visible: !!board.puzzle && !board.solved; z: 1
-            x: board.puzzle ? board.xOf(board.puzzle.home) : 0; y: board.puzzle ? board.yOf(board.puzzle.home) : 0; width: 2 * board.cell; height: width
+            // Inset like a block's body, so no arm stands out beside Wick.
+            x: (board.puzzle ? board.xOf(board.puzzle.home) : 0) + shift; y: (board.puzzle ? board.yOf(board.puzzle.home) : 0) + shift; width: 2 * board.cell - 2 * shift; height: width
+            readonly property real shift: Math.max(1, Math.round(board.cell * 0.02))
             readonly property real arm: board.cell * 0.42
             readonly property real thick: Math.max(4, board.cell * 0.13)
             readonly property real edge: Math.max(1, board.cell * 0.026)
@@ -109,7 +125,7 @@ Item {
         onPressed: m => from = Qt.point(m.x, m.y)
         onReleased: m => {
             const at = cellAt(from), index = Game.blockOn(board.puzzle, board.game, at), right = (m.x - from.x) / board.cell, down = (m.y - from.y) / board.cell
-            if (index >= 0) { if (Math.max(Math.abs(right), Math.abs(down)) > 0.35) board.stroked(index, right, down); else board.tapped(index) }
+            if (index >= 0) { if (Math.max(Math.abs(right), Math.abs(down)) > 0.35) board.swiped(index, right, down); else board.tapped(index) }
             else if (board.puzzle.stones & 1 << at) board.stone(); else board.opening(at)
         }
     }

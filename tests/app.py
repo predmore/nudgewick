@@ -85,7 +85,7 @@ class App:
         """The middle of a cell of the board, in the window."""
         board = self.find("board"); size = board.property("cell"); columns = board.property("columns"); rim = board.property("rim")
         return board.mapToScene(QPointF(rim + (n % columns + 0.5 + right) * size, rim + (n // columns + 0.5 + down) * size))
-    def stroke(self, n, right, down):
+    def swipe(self, n, right, down):
         a, b = self.cell(n).toPoint(), self.cell(n, right, down).toPoint()
         QTest.mousePress(self.view, Qt.LeftButton, Qt.NoModifier, a); QTest.mouseMove(self.view, b); QTest.mouseRelease(self.view, Qt.LeftButton, Qt.NoModifier, b)
         self.settle()

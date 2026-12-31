@@ -21,7 +21,7 @@ Item {
             }
             Rectangle {
                 visible: eyes.open; anchors.fill: parent; radius: width / 2; color: "white"; border { color: "black"; width: eyes.line * 0.8 }
-                Rectangle { width: parent.width * 0.5; height: width; radius: width / 2; color: "black"; x: (parent.width - width) / 2 * (1 + eyes.lookX * 0.55); y: (parent.height - height) / 2 * (1 + eyes.lookY * 0.55) }
+                Rectangle { width: parent.width * 0.56; height: width; radius: width / 2; color: "black"; x: (parent.width - width) / 2 * (1 + eyes.lookX * 0.55); y: (parent.height - height) / 2 * (1 + eyes.lookY * 0.55) }
             }
         }
     }

@@ -2,7 +2,9 @@ import QtQuick
 import "Look.js" as Look
 import "People.js" as People
 
-// Who is playing: tap a person to go on as them. No passwords; it only keeps everyone's puzzles apart.
+// Who is playing: everyone has a house, their face in the window and their name on a plate; tap it to go on as them. The
+// light is on at whoever plays now. An empty house at the end takes somebody new. No passwords; it only keeps everyone's
+// puzzles apart.
 Page {
     id: page
     objectName: "people"
@@ -11,45 +13,82 @@ Page {
     signal chosen
     signal typeName(string id)          // "" for a new person
     readonly property var list: store.people.list
-    readonly property real begin: ui.header + 84 * u
-    readonly property real row: 172 * u
-    readonly property int columns: width > 1700 * u ? 2 : 1
-    readonly property real one: (width - 2 * ui.margin - (columns - 1) * 40 * u) / columns
-    readonly property bool tight: one < 760 * u        // the score stands below the name
-    readonly property int per: Math.max(1, Math.floor((height - begin - 130 * u) / row)) * columns
+    readonly property real gap: 30 * u
+    readonly property real plate: 104 * u
+    readonly property int columns: Math.max(2, Math.min(5, Math.floor((width - 2 * ui.margin + gap) / (400 * u))))
+    readonly property real one: (width - 2 * ui.margin - (columns - 1) * gap) / columns
+    readonly property real begin: ui.header + 30 * u
+    readonly property real foot: height - Math.max(ui.margin * 0.7, ui.corner ? ui.corner * 0.2 : 0) - (pages > 1 ? 120 * u : 0)
+    readonly property real wanted: one * 0.72 * 1.25 + plate + 24 * u           // a house of full width, and its plate
+    readonly property int rows: Math.max(1, Math.floor((height - begin - ui.margin + gap) / (wanted + gap)))
+    readonly property real tall: Math.min(wanted, (foot - begin + gap) / rows - gap)
+    readonly property int per: Math.max(1, rows * columns - 1)          // people on a page; the empty house ends every page
     readonly property int pages: Math.ceil(list.length / per)
     Component.onCompleted: at = Math.floor(list.findIndex(p => p.id === store.people.active) / per)
     onPagesChanged: at = Math.min(at, pages - 1)
 
-    Label { u: page.u; size: 32; text: "Everyone has their own solved puzzles and stars."; x: page.ui.margin; width: page.width - 2 * x; y: page.ui.header; height: 60 * page.u }
     Repeater {
-        model: page.list.slice(page.at * page.per, (page.at + 1) * page.per)
+        model: page.list.slice(page.at * page.per, (page.at + 1) * page.per).concat([{ id: "" }])
         Item {
             id: card
             required property int index
             required property var modelData
+            readonly property bool empty: modelData.id === ""
             readonly property bool me: modelData.id === page.store.people.active
-            readonly property var sum: People.sum(me ? page.store.record : page.store.recordOf(modelData.id), 0)
-            x: page.ui.margin + index % page.columns * (page.one + 40 * page.u); y: page.begin + Math.floor(index / page.columns) * page.row; width: page.one; height: page.row
-            Btn {
-                id: plate
-                objectName: "person-" + card.modelData.id; u: page.u; width: parent.width - 190 * page.u; height: parent.height - 24 * page.u; primary: card.me
-                onClicked: { page.store.select(card.modelData.id); page.chosen() }
-                Avatar { id: face; person: card.modelData.id; width: 100 * page.u; x: 22 * page.u; y: (plate.height - 5 * page.u - height) / 2 }
-                Label { u: page.u; size: 48; display: true; text: card.modelData.name; color: plate.down ? "white" : "black"; x: face.x + face.width + 28 * page.u; width: (page.tight ? plate.width - 24 * page.u : score.x - 16 * page.u) - x; height: page.tight ? 84 * page.u : plate.height - 5 * page.u }
-                Row {
-                    id: score
-                    spacing: 12 * page.u; height: page.tight ? 56 * page.u : plate.height - 5 * page.u; y: page.tight ? 78 * page.u : 0; x: page.tight ? face.x + face.width + 28 * page.u : plate.width - width - 32 * page.u
-                    Label { u: page.u; size: 32; text: card.sum.solved ? card.sum.solved + (page.one > 900 * page.u ? " solved" : "") : page.one > 900 * page.u ? "Nothing solved yet" : ""; color: plate.down ? "white" : "black"; height: parent.height; width: Math.ceil(implicitWidth) }
-                    Icon { visible: card.sum.solved > 0; name: "star"; width: 44 * page.u; anchors.verticalCenter: parent.verticalCenter }
-                    Label { visible: card.sum.solved > 0; u: page.u; size: 32; text: card.sum.stars; color: plate.down ? "white" : "black"; height: parent.height; width: Math.ceil(implicitWidth) }
+            readonly property int stars: empty ? 0 : People.sum(me ? page.store.record : page.store.recordOf(modelData.id), 0).stars
+            readonly property real wall: Math.min(width * 0.72, (height - page.plate - 24 * page.u) / 1.25)
+            readonly property real line: Math.max(2, Math.round(4 * page.u))
+            x: page.ui.margin + index % page.columns * (page.one + page.gap); y: page.begin + Math.floor(index / page.columns) * (page.tall + page.gap); width: page.one; height: page.tall
+
+            // the house
+            Item {
+                id: house
+                x: (card.width - card.wall) / 2; width: card.wall; height: card.wall * 1.25; y: card.height - page.plate - 24 * page.u - height
+                Image {
+                    source: "icons/gable-" + (card.empty ? "ffd473" : Look.person(card.modelData.id).slice(1)) + ".png"; width: card.wall * 1.2; height: card.wall * 0.62; x: -card.wall * 0.1
+                    sourceSize: Qt.size(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)))
+                }
+                Item {
+                    id: front
+                    y: card.wall * 0.56; width: card.wall; height: parent.height - y
+                    readonly property real high: height - 2 * card.line - 6 * page.u
+                    Rectangle { anchors.fill: parent; radius: 18 * page.u; color: "black" }
+                    Rectangle { x: card.line; y: x; width: parent.width - 2 * x; height: front.high; radius: 18 * page.u - x; color: "white" }
+                    Rectangle {     // the window, with its owner looking out; the light is on at whoever plays now
+                        color: "black"; radius: width * 0.14
+                        width: Math.min(card.wall * 0.46, front.high * 0.78); height: width; x: card.wall * 0.1; y: card.line + (front.high - height) / 2
+                        Rectangle { visible: card.me; anchors { fill: parent; margins: card.line } radius: parent.radius * 0.7; color: Look.YELLOW }
+                        Avatar { visible: !card.empty; person: card.modelData.id; width: parent.width * 0.72; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: card.line }
+                    }
+                    Rectangle {     // the door
+                        color: "black"; radius: width * 0.3
+                        width: card.wall * 0.24; height: front.high * 0.62; x: card.wall * 0.66; y: card.line + front.high - height + radius * 0.4
+                        Rectangle { x: card.line; y: x; width: parent.width - 2 * x; height: parent.height - y - parent.radius; radius: parent.radius - x; color: Look.SAND }
+                    }
                 }
             }
-            Btn { objectName: "rename-" + card.modelData.id; u: page.u; size: 30; text: "Rename"; width: 166 * page.u; height: plate.height; x: parent.width - width; onClicked: page.typeName(card.modelData.id) }
+            Rectangle { x: -page.gap / 2 - 1; width: card.width + page.gap + 2; height: Math.max(2, Math.round(6 * page.u)); y: house.y + house.height - height / 2; color: "black" }       // the street
+            MouseArea { id: near; objectName: "hit"; anchors.fill: house; onClicked: card.empty ? page.typeName("") : page.choose(card.modelData.id) }
+
+            // the name plate, and a brush to paint a new name on it
+            Btn {
+                id: plate
+                objectName: card.empty ? "add" : "person-" + card.modelData.id; u: page.u; reach: 0; fill: Look.SAND; primary: card.me
+                icon: card.empty ? "plus" : ""; text: card.empty ? "New player" : ""
+                width: card.empty ? card.width : card.width - rename.width - 14 * page.u; height: page.plate; y: card.height - height
+                onClicked: card.empty ? page.typeName("") : page.choose(card.modelData.id)
+                Label { visible: !card.empty; u: page.u; size: 40; display: true; text: card.modelData.name || ""; color: plate.down ? "white" : "black"; horizontalAlignment: Text.AlignHCenter; x: 12 * page.u; width: parent.width - 2 * x; y: 4 * page.u; height: card.stars ? parent.height * 0.54 : parent.height - 9 * page.u }
+                Row {
+                    visible: card.stars > 0; spacing: 6 * page.u; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.52; height: parent.height * 0.34
+                    Icon { name: "star"; width: parent.height * 0.9; anchors.verticalCenter: parent.verticalCenter }
+                    Label { objectName: "stars"; u: page.u; size: 30; display: true; text: card.stars; color: plate.down ? "white" : "black"; width: Math.ceil(implicitWidth); height: parent.height }
+                }
+            }
+            Btn { id: rename; visible: !card.empty; objectName: "rename-" + card.modelData.id; u: page.u; icon: "brush"; fill: Look.SAND; reach: 0; width: Math.min(110 * page.u, card.width * 0.3); height: page.plate; x: card.width - width; y: plate.y; onClicked: page.typeName(card.modelData.id) }
         }
     }
-    Street { u: page.u; width: page.width; height: page.height; above: page.pages > 1 ? page.height : adder.y + adder.height }
-    Btn { id: adder; objectName: "add"; u: page.u; icon: "plus"; text: "Add a person"; width: 340 * page.u; x: page.ui.margin; y: page.pages > 1 ? page.height - 120 * page.u : page.begin + Math.ceil(page.list.length / page.columns) * page.row + 10 * page.u; onClicked: page.typeName("") }
-    Btn { objectName: "earlier"; visible: page.pages > 1; u: page.u; icon: "back"; width: 120 * page.u; x: later.x - width - 20 * page.u; y: later.y; enabled: page.at > 0; onClicked: page.at-- }
-    Btn { id: later; objectName: "later"; visible: page.pages > 1; u: page.u; icon: "next"; width: 120 * page.u; x: page.width - Math.max(page.ui.margin, page.ui.corner ? page.ui.corner + 10 * page.u : 0) - width; y: page.height - 120 * page.u; enabled: page.at < page.pages - 1; onClicked: page.at++ }
+    function choose(id) { store.select(id); chosen() }
+
+    Btn { objectName: "earlier"; visible: page.pages > 1; u: page.u; icon: "back"; fill: Look.SAND; point: -1; width: 140 * page.u; x: later.x - width - 20 * page.u; y: later.y; enabled: page.at > 0; onClicked: page.at-- }
+    Btn { id: later; objectName: "later"; visible: page.pages > 1; u: page.u; icon: "next"; fill: Look.SAND; point: 1; width: 140 * page.u; x: page.width - Math.max(page.ui.margin, page.ui.corner ? page.ui.corner + 10 * page.u : 0) - width; y: page.height - 110 * page.u; enabled: page.at < page.pages - 1; onClicked: page.at++ }
 }

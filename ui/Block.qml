@@ -2,13 +2,17 @@ import QtQuick
 import "Engine.js" as Engine
 import "Look.js" as Look
 
-// One block. The neighbors are asleep; Wick, the big one, looks homeward, and closes both eyes there.
+// One block. The neighbors sleep, and wake up only when touched: the one slid last keeps its eyes open, so the dots on the
+// floor are plainly its own, and one that cannot move pulls a flat mouth. Wick, the big one, is awake and looks homeward;
+// at home Wick falls asleep under a blanket of the rug's pink.
 Item {
     id: block
     property real cell
     property int kind
     property color fill: Look.BLOCKS[kind]
     property bool awake: false
+    property bool cross: false          // it cannot go there: eyes open, mouth flat
+    property bool tucked: false         // Wick at home
     property bool marked: false         // shown by a hint
     property real lookX: 0
     property real lookY: 0
@@ -31,11 +35,27 @@ Item {
     }
     Eyes {              // in the upper cell of a tall block, so the corners of the rug never cover them
         id: eyes
-        size: block.cell * (block.big ? 0.42 : 0.17); gap: size * (block.big ? 0.5 : 0.85); open: block.awake; lookX: block.lookX; lookY: block.lookY
+        // A neighbor's open eyes are a little larger than its closed ones, and look down a little: awake, not staring.
+        readonly property bool woken: !block.big && open
+        size: block.cell * (block.big ? 0.42 : woken ? 0.21 : 0.17); gap: size * (block.big ? 0.5 : woken ? 0.6 : 0.85); open: (block.awake || block.cross) && !block.tucked
+        lookX: block.lookX; lookY: woken ? 0.45 : block.lookY
         anchors.horizontalCenter: body.horizontalCenter; y: body.y + (block.big ? body.height * 0.4 : block.cell * 0.44) - height / 2
     }
     Item {              // Wick's smile
-        visible: block.big; clip: true; width: block.cell * 0.36; height: width * 0.36; anchors.horizontalCenter: body.horizontalCenter; y: eyes.y + eyes.height + block.cell * 0.14
+        visible: block.big && !block.cross && !block.tucked; clip: true; width: block.cell * 0.36; height: width * 0.36; anchors.horizontalCenter: body.horizontalCenter; y: eyes.y + eyes.height + block.cell * 0.14
         Rectangle { y: parent.height - height; width: parent.width; height: width; radius: width / 2; color: "transparent"; border { color: "black"; width: Math.max(1.5, block.cell * 0.05) } }
+    }
+    Rectangle {         // a flat mouth
+        visible: block.cross; color: "black"
+        width: block.cell * (block.big ? 0.36 : 0.2); height: Math.max(1.5, block.cell * (block.big ? 0.05 : 0.035)); radius: height / 2
+        anchors.horizontalCenter: body.horizontalCenter; y: eyes.y + eyes.height + block.cell * (block.big ? 0.2 : 0.1)
+    }
+    Item {              // the blanket over the lower part of the body: the rug's pink, its white seam turned down as a hem
+        visible: block.tucked; clip: true
+        x: body.x; y: body.y + body.height * 0.58; width: body.width; height: body.y + body.height - y
+        Rectangle { y: body.y - parent.y; width: parent.width; height: body.height; radius: body.radius; color: Look.ROSE }
+        Rectangle { width: parent.width; height: block.line; color: "black" }
+        Rectangle { y: block.line; width: parent.width; height: block.cell * 0.16; color: "white" }
+        Rectangle { y: block.line + block.cell * 0.16; width: parent.width; height: block.line; color: "black" }
     }
 }
