@@ -312,10 +312,11 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         """Making a puzzle never keeps a tap waiting: no piece of the work is long."""
         a = App(self.folder, wait=False); self.app = a
         QMetaObject.invokeMethod(a.root, "show", Q_ARG("QVariant", [{"screen": "home"}, {"screen": "play", "tier": 5, "level": 12345}]))
-        longest, last, end = 0, time.perf_counter(), time.time() + 60
+        # In processor time: how long this waits for other programs on a busy machine says nothing about the app.
+        longest, last, end = 0, time.process_time(), time.time() + 60
         while not a.root.property("idle") and time.time() < end:
-            QTest.qWait(1); now = time.perf_counter(); longest = max(longest, now - last); last = now
-        self.assertLess(longest, 0.25)
+            QTest.qWait(1); now = time.process_time(); longest = max(longest, now - last); last = now
+        self.assertTrue(a.root.property("idle")); self.assertLess(longest, 0.15)
 
     def test_nothing_runs_when_idle(self):
         a = self.start(); frames = []
