@@ -22,7 +22,11 @@ QtObject {
         } while (Date.now() < end)
     }
     function run(job, done) { urgent = { job: job, done: done, name: "" } }
-    function drop() { urgent = null }
+    // Nobody waits any more. A puzzle is still made to its end: it is often the very one that is opened next.
+    function drop() {
+        if (urgent && urgent.name) spare = { job: urgent.job, name: urgent.name, done: m => store.keep(m.puzzle) }
+        urgent = null
+    }
 
     // Calls done(puzzle): at once if it was made before.
     function want(tier, level, done) {

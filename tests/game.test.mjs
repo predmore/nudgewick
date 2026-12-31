@@ -48,14 +48,13 @@ test('an opening calls the only block that can come, or the one in hand', () => 
   const shut = Engine.parse(1, 1, '3x3 0 1 B0X2X5X6X7')
   assert.equal(Game.called(shut, Game.fresh(shut), 8), null)
 })
-test('undo and redo take whole moves', () => {
+test('undo takes whole moves', () => {
   let s = Game.fresh(open)
   s = Game.slide(s, 1, 10); s = Game.slide(s, 1, 9); s = Game.slide(s, 1, 3); s = Game.slide(s, 0, 1)
   assert.equal(Game.moves(s), 2)
   s = Game.undo(s); assert.deepEqual(at(s), [0, 3])
   s = Game.undo(s); assert.deepEqual(at(s), [0, 6]); assert.equal(Game.undo(s), s)
-  s = Game.redo(Game.redo(s)); assert.deepEqual(at(s), [1, 3]); assert.equal(Game.redo(s), s)
-  assert.equal(Game.slide(Game.undo(s), 1, 2).redo.length, 0)
+  assert.ok(Game.untouched(s), 'back at the start, nothing is begun')
 })
 test('stars', () => {
   assert.equal(Game.stars(10, 10, 0), 3); assert.equal(Game.stars(10, 10, 1), 2); assert.equal(Game.stars(15, 10, 0), 2)
@@ -72,7 +71,7 @@ test('a game is kept as text, and a broken one starts anew', () => {
   }
   s = Game.hinted(s)
   assert.deepEqual(plain(Game.parse(p, Game.text(s))), plain(s))
-  for (const bad of ['', '{', 'null', '[]', '{"undo":[[0,0,99]],"redo":[]}', '{"undo":[["x",0,1]],"redo":[]}', '{"undo":[1],"redo":[]}', Game.text(s).replace(/\[\d+,/, '[99,')])
+  for (const bad of ['', '{', 'null', '[]', '{"undo":[[0,0,99]]}', '{"undo":[["x",0,1]]}', '{"undo":[1]}', Game.text(s).replace(/\[\d+,/, '[99,')])
     assert.deepEqual(plain(Game.parse(p, bad)), plain(Game.fresh(p)), bad)
 })
 test('solving by hints from anywhere counts right', () => {
@@ -97,6 +96,14 @@ test('people: names, numbers and broken lists', () => {
   assert.deepEqual(plain(People.parse(JSON.stringify(p.list), p.next, p.active)), plain(p))
   assert.equal(People.parse('{', 1, 'p1'), null); assert.equal(People.parse('[{"id":"../x"}]', 1, 'p1'), null)
   assert.deepEqual(plain(People.parse('[{"id":"p7","name":""},{"id":"p7"},5]', 2, 'p9')), { list: [{ id: 'p7', name: 'Player 7' }], next: 8, active: 'p7' })
+})
+test('a difficulty goes on where it was left, and the last puzzle is the last', () => {
+  const solved = People.withResult(People.withLast(People.freshRecord(), 1, 999999), 1, 999999, [9, 1, 0])
+  assert.deepEqual(plain(People.nextOpen(solved, 1, 1000000)), { tier: 1, level: 999999 })
+  const r = People.withLast(People.freshRecord(), 1, 1), games = { '2-7': '', '2-10': '', '1-1': '' }
+  assert.deepEqual(plain(People.ahead(r, games, 2)), { tier: 2, level: 10 })
+  assert.deepEqual(plain(People.ahead(r, games, 3)), { tier: 3, level: 1 })
+  assert.deepEqual(plain(People.ahead(People.withLast(r, 2, 4), games, 2)), { tier: 2, level: 4 })
 })
 test('records keep the best, and what is broken stays out', () => {
   let r = People.freshRecord()

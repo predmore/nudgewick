@@ -1,14 +1,14 @@
 .pragma library
 .import "Engine.js" as Engine
 // The rules of play, without any screen or file. States are plain values and are never changed in place:
-//   { at: [where each block stands], undo: [step], redo: [step], hints: number of hints taken }
+//   { at: [where each block stands], undo: [step], hints: number of hints taken }
 // The blocks are those of the puzzle, in its order. A step is [index of the block, from, to].
 // As long as the same block is slid, it is one move, however often it is touched.
 
-function fresh(puzzle) { return { at: puzzle.pieces.map(function (p) { return p.at }), undo: [], redo: [], hints: 0 } }
+function fresh(puzzle) { return { at: puzzle.pieces.map(function (p) { return p.at }), undo: [], hints: 0 } }
 function pieces(puzzle, state) { return puzzle.pieces.map(function (p, i) { return { kind: p.kind, at: state.at[i] } }) }
 function moves(state) { return state.undo.length }
-function untouched(state) { return state.undo.length === 0 && state.redo.length === 0 && state.hints === 0 }
+function untouched(state) { return state.undo.length === 0 && state.hints === 0 }
 function wick(puzzle) { return puzzle.pieces.findIndex(function (p) { return p.kind === Engine.BIG }) }
 function solved(puzzle, state) { return state.at[wick(puzzle)] === puzzle.home }
 function grid(puzzle) { return Engine.board(puzzle.columns, puzzle.rows) }
@@ -22,33 +22,28 @@ function blockOn(puzzle, state, cell) {
 // The block that was slid last, or -1.
 function hand(state) { return state.undo.length ? state.undo[state.undo.length - 1][0] : -1 }
 
-function placed(state, index, to, undo, redo) {
+function placed(state, index, to, undo) {
     var at = state.at.slice(); at[index] = to
-    return { at: at, undo: undo, redo: redo, hints: state.hints }
+    return { at: at, undo: undo, hints: state.hints }
 }
 function slide(state, index, to) {
     var from = state.at[index], undo = state.undo
     if (to === from) return state
     if (hand(state) === index) { from = undo[undo.length - 1][1]; undo = undo.slice(0, -1) }
-    return placed(state, index, to, from === to ? undo : undo.concat([[index, from, to]]), [])
+    return placed(state, index, to, from === to ? undo : undo.concat([[index, from, to]]))
 }
 function undo(state) {
     if (!state.undo.length) return state
     var s = state.undo[state.undo.length - 1]
-    return placed(state, s[0], s[1], state.undo.slice(0, -1), state.redo.concat([s]))
+    return placed(state, s[0], s[1], state.undo.slice(0, -1))
 }
-function redo(state) {
-    if (!state.redo.length) return state
-    var s = state.redo[state.redo.length - 1]
-    return placed(state, s[0], s[2], state.undo.concat([s]), state.redo.slice(0, -1))
-}
-function hinted(state) { return { at: state.at, undo: state.undo, redo: state.redo, hints: state.hints + 1 } }
+function hinted(state) { return { at: state.at, undo: state.undo, hints: state.hints + 1 } }
 
 // ---- What a touch means. Each answers where the block goes, or -1.
 // A tap on a block: the next place it can go to. Tapping on takes it through all of them and at last back to where it was.
 function tapped(puzzle, state, index) {
     var last = state.undo[state.undo.length - 1], again = last && last[0] === index
-    var start = again ? placed(state, index, last[1], [], []) : state
+    var start = again ? placed(state, index, last[1], []) : state
     var round = [start.at[index]].concat(reach(puzzle, start, index))
     return round.length < 2 ? -1 : round[(round.indexOf(state.at[index]) + 1) % round.length]
 }
@@ -87,18 +82,17 @@ function stars(moves, par, hints) { return moves <= par && !hints ? 3 : moves <=
 function twoStars(par) { return Math.floor(par * 1.5) }
 
 // ---- A game as text, to go on later. Anything that is not a game of this puzzle gives a new one.
-function text(state) { return JSON.stringify({ undo: state.undo, redo: state.redo, hints: state.hints }) }
+function text(state) { return JSON.stringify({ undo: state.undo, hints: state.hints }) }
 function parse(puzzle, s) {
     var o = null
     try { o = JSON.parse(s) } catch (e) { }
-    if (!o || !Array.isArray(o.undo) || !Array.isArray(o.redo)) return fresh(puzzle)
+    if (!o || !Array.isArray(o.undo)) return fresh(puzzle)
     // Played again from the start, so what is broken cannot get in.
     var state = fresh(puzzle), good = true
-    o.undo.concat(o.redo.slice().reverse()).forEach(function (step) {
+    o.undo.forEach(function (step) {
         if (!good || !Array.isArray(step) || !(step[0] in puzzle.pieces) || reach(puzzle, state, step[0]).indexOf(step[2]) < 0) { good = false; return }
         state = slide(state, step[0], step[2])
     })
-    if (!good || state.undo.length !== o.undo.length + o.redo.length) return fresh(puzzle)
-    for (var i = 0; i < o.redo.length; i++) state = undo(state)
-    return { at: state.at, undo: state.undo, redo: state.redo, hints: o.hints > 0 ? Math.floor(o.hints) : 0 }
+    if (!good || state.undo.length !== o.undo.length) return fresh(puzzle)
+    return { at: state.at, undo: state.undo, hints: o.hints > 0 ? Math.floor(o.hints) : 0 }
 }
