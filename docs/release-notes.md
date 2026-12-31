@@ -2,7 +2,7 @@ Safer saves and a bed you cannot miss. The puzzles are the same as in 1.0.0, and
 
 **Fixed**
 - Unfinished puzzles are never thrown away. Before, only the latest 40 of each player were kept.
-- A new player can no longer end up with somebody else's unfinished puzzles after a file was damaged, and the list of players has a backup.
+- A new player can no longer end up with somebody else's unfinished puzzles after a file was damaged, and the list of players has a backup that is used when the first copy is damaged.
 - Undo still brings your game back after Start over when you took a hint in between.
 - A hint you took stays until you use it, and looking at the help no longer closes a win.
 - A win is safe even if the tablet stops at that very moment.

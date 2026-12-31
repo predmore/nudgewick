@@ -24,7 +24,8 @@ function parse(list, next, active) {
     })
     if (!out.length) return null
     var following = Math.floor(Number(next))
-    return { list: out, next: following > top ? following : top + 1, active: number(active) && seen[active] === true ? active : out[0].id }
+    if (!(following > top && following < 100000)) following = top + 1          // lost, or damaged
+    return { list: out, next: following, active: number(active) && seen[active] === true ? active : out[0].id }
 }
 function person(people, id) { return people.list.find(function (p) { return p.id === id }) || null }
 // Why a name cannot be used, or "". `self` is the id that may keep it.
@@ -44,12 +45,11 @@ function rename(people, id, text) {
     return { list: people.list.map(function (p) { return p.id === id ? { id: id, name: cleanName(text) } : p }), next: people.next, active: people.active }
 }
 // The list from a whole copy, when the other one, `odd`, is not as it was written. That is damage, or the work of version 1.0.0,
-// which knows no copy: whoever it has under a new number and a new name was added there.
+// which knows no copy: whoever it has under the next numbers and with new names was added there.
 function recovered(whole, odd) {
-    var added = odd.list.filter(function (p) {
-        return number(p.id) === whole.next && !whole.list.some(function (q) { return q.name === p.name })
-    })
-    return added.length ? { list: whole.list.concat(added), next: whole.next + 1, active: added[0].id } : whole
+    var list = whole.list, next = whole.next
+    for (var p; (p = person(odd, "p" + next)) && !list.some(function (q) { return q.name === p.name }); next++) list = list.concat([p])
+    return next > whole.next ? { list: list, next: next, active: number(odd.active) >= whole.next && number(odd.active) < next ? odd.active : whole.active } : whole
 }
 function select(people, id) { return person(people, id) ? { list: people.list, next: people.next, active: id } : people }
 

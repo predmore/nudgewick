@@ -145,7 +145,10 @@ test('a hint that was taken stays until something moves', () => {
 test('an odd list of people adds nobody but who was added by the old version', () => {
   const whole = { list: [{ id: 'p1', name: 'A' }, { id: 'p2', name: 'B' }], next: 3, active: 'p2' }, odd = ids => ({ list: ids.map(([id, name]) => ({ id, name })), next: 9, active: 'p1' })
   for (const ids of [[['p2', 'A'], ['p2', 'B']], [['p1', 'A'], ['p999999', 'B']], [['p3', 'A'], ['p2', 'B']], [['p1', 'A']], [['p1', 'A'], ['p7', 'B']]]) assert.equal(People.recovered(whole, odd(ids)), whole, String(ids))
-  assert.deepEqual(plain(People.recovered(whole, odd([['p1', 'A'], ['p2', 'B'], ['p3', 'C']]))), { list: [...whole.list, { id: 'p3', name: 'C' }], next: 4, active: 'p3' })
+  assert.deepEqual(plain(People.recovered(whole, odd([['p1', 'A'], ['p2', 'B'], ['p3', 'C']]))), { list: [...whole.list, { id: 'p3', name: 'C' }], next: 4, active: 'p2' })
+  const two = { ...odd([['p1', 'A'], ['p2', 'B'], ['p3', 'C'], ['p4', 'D'], ['p6', 'E']]), active: 'p4' }
+  assert.deepEqual(plain(People.recovered(whole, two)), { list: [...whole.list, { id: 'p3', name: 'C' }, { id: 'p4', name: 'D' }], next: 5, active: 'p4' })
+  for (const next of [9999999, 1000000, -1, NaN, 0]) assert.equal(People.parse('[{"id":"p1","name":"A"}]', next, 'p1').next, 2, String(next))
 })
 test('a difficulty goes on where it was left, and the last puzzle is the last', () => {
   const solved = People.withResult(People.withLast(People.freshRecord(), 1, 999999), 1, 999999, [9, 1, 0])

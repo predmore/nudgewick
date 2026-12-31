@@ -117,7 +117,7 @@ Nudgewick is plain QML and JavaScript, without a helper process, in the manner o
 ./build.sh          # only build: dist/nudgewick/, the ZIP and the APK
 ```
 
-It needs bash, zip and python3 (3.10 or newer), and node for the tests. They take about twenty seconds. `./build.sh run --size 1620x2160` opens the full size.
+It needs bash, zip and python3 (3.10 or newer), and node for the tests. They take under a minute. `./build.sh run --size 1620x2160` opens the full size.
 
 | | |
 |---|---|

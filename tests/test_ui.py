@@ -336,6 +336,8 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         """Easy 1 on Astra's way: while a hint is shown, the words do not say something else."""
         a = self.start(); self.play(1, 1)
         for cell in (1, 5, 0, 8): a.tap(a.cell(cell))
+        self.assertIn("again", a.text("teach")); a.tap(a.cell(3)); a.tap(a.cell(3)); self.assertGreaterEqual(self.page("cross"), 0)
+        self.assertNotIn("again", a.text("teach"), "not beside a block that has just refused")
         a.press("hint"); self.assertIsNotNone(self.page("hint")); self.assertNotIn("again", a.text("teach"))
 
     def wander(self, seed):
