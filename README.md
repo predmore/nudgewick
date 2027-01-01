@@ -10,7 +10,7 @@ Nudgewick is a village where everybody is asleep, except Wick, the big red one. 
 neighbors lie in the way. Tap a block and it slides into the opening beside it. That is all there is to learn, and some of
 these puzzles take eighty moves.
 
-- **Puzzles without end.** Five difficulties, 999,999 puzzles in each. None is stored: the tablet makes each one when you open it.
+- **Puzzles without end.** Five difficulties, 999,999 puzzles in each. The first 60 of each come with the game; the tablet makes all the others, mostly before you get to them.
 - **The same for everyone.** Hard 12 is the same puzzle on every tablet, for ever. Dare a friend.
 - **Too easy?** Every difficulty is a house on the street: tap the next one. Nothing is locked.
 - **Always solvable.** That is proven when a puzzle is made. A hint shows the next step of a shortest way home, from wherever you are.
@@ -70,8 +70,10 @@ Copy the folder to back it up. `puzzles.ini` only saves the tablet work and can 
 
 - **It has not been on a real tablet yet.** It is tested with the same version of Qt that InkBloom uses, on Linux and macOS. How the panel shows a move, and how fast
   puzzles are made there, is still to be seen.
-- A puzzle takes a computer a tenth of a second to make, or a whole one in the worst case. The tablet is slower, perhaps ten times. So the next
-  puzzle is made while you play, and taps are answered meanwhile; the first Master puzzle may need a few seconds of patience.
+- It opens at once with the name of the village, and the rest of the first screen follows. How long that takes on the tablet is still to be seen.
+- The first 60 puzzles of each difficulty come with the game and open at once. Any other puzzle takes a computer a tenth of a second to make
+  in Qt's JavaScript, or a whole one in the worst case; the tablet is slower, perhaps ten times. So the next puzzle, and the next one of every
+  house, is made ahead while you play or look, and taps are answered meanwhile. Only a jump to a far number may need some patience.
 - People have no passwords and cannot be deleted in the app.
 
 ## How the puzzles are made
@@ -104,7 +106,7 @@ So a puzzle can always be solved, and its smallest number of moves comes with it
 near each other are never the same puzzle, not even mirrored; of the first 150 of each difficulty, 148 or more are unlike any other of them.
 
 `tests/puzzles.json` holds 34 puzzles of each difficulty. The tests check that they never change, in two JavaScript engines, and an
-independent solver confirms their smallest numbers of moves.
+independent solver confirms their smallest numbers of moves. The puzzles that come with the game, in `ui/Book.js`, are checked to be the very ones it would make.
 
 ## Build and test
 
@@ -122,13 +124,15 @@ It needs bash, zip and python3 (3.10 or newer), and node for the tests. They tak
 | | |
 |---|---|
 | `ui/Engine.js` | makes and solves puzzles |
+| `ui/Book.js` | the first puzzles of each difficulty, made beforehand by `node tests/puzzles.mjs lock` |
 | `ui/Game.js`, `ui/People.js` | the rules of play; the people and their results |
 | `ui/Store.qml`, `ui/Workshop.qml` | what is saved; long work in small pieces |
 | `ui/Board.qml`, `ui/Block.qml`, `ui/House.qml`, `ui/Night.qml`, `ui/*Page.qml` | the village |
 | `tests/` | rules in node, and the packaged app played with mouse and finger, restarts, broken files, every screen in ten window sizes |
 | `tools/` | the window, the packages, icons, fonts and pictures |
 
-Changing how puzzles are made changes everybody's puzzles. If that must be, raise `EDITION` in `ui/Engine.js` and run `node tests/puzzles.mjs lock`.
+Changing how puzzles are made changes everybody's puzzles. If that must be, raise `EDITION` in `ui/Engine.js` and run `node tests/puzzles.mjs lock`, which
+writes `tests/puzzles.json` and `ui/Book.js` anew.
 
 ## License
 

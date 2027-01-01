@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import { load } from './load.mjs'
-import { FILE, LEVELS } from './puzzles.mjs'
+import { BOOKED, FILE, LEVELS } from './puzzles.mjs'
 
-const Engine = load('Engine.js')
+const Engine = load('Engine.js'), Book = load('Book.js')
 const locked = JSON.parse(fs.readFileSync(FILE, 'utf8'))
 const tiers = Engine.TIERS.filter(t => !process.env.TIER || t.id === Number(process.env.TIER))
 const plain = x => JSON.parse(JSON.stringify(x))
@@ -103,6 +103,11 @@ for (const t of tiers) {
       if (level > 56) homes.add(p.home)
     }
     assert.ok(homes.size > 1, 'home is always in the same place')
+  })
+  test(t.name + ': the puzzles that come with the app are those it would make', () => {
+    assert.equal(Book.EDITION, Engine.EDITION, 'node tests/puzzles.mjs lock'); assert.equal(Book.LEVELS, BOOKED)
+    for (let level = 1; level <= BOOKED; level++) assert.equal(Book.PUZZLES[t.id + '-' + level], Engine.text(Engine.make(t.id, level)), `${t.name} ${level}`)
+    assert.equal(Object.keys(Book.PUZZLES).length, BOOKED * Engine.TIERS.length)
   })
   test(t.name + ': how the work is divided does not matter', () => {
     for (const level of [1, 7]) {

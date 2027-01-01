@@ -18,7 +18,7 @@ Page {
     signal jump
 
     title: Engine.tier(tier).name
-    Component.onCompleted: look(view.level || (store.record.last.tier === tier ? People.offered(store.record, store.games).level : next))
+    Component.onCompleted: { look(view.level || (store.record.last.tier === tier ? People.offered(store.record, store.games).level : next)); shop.prepare(tier, next) }
     function look(level) { sight = Math.max(1, Math.min(level, People.HIGHEST)); view.level = sight }
     function turn(n) { look(n * per + 1) }
 

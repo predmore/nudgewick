@@ -2,11 +2,11 @@ import QtQuick
 import "People.js" as People
 
 // Nudgewick: a sliding-block puzzle for the reMarkable Paper Pro. An AppLoad app in QML only: no helper process, no
-// network, no animation, and nothing runs while nobody plays, except to make the next puzzle once.
+// network, no animation, and nothing runs while nobody plays, except to make the next puzzles once.
 Rectangle {
     id: root
     anchors.fill: parent
-    color: "white"
+    color: "black"                      // the night, which every screen has
 
     // AppLoad calls these.
     signal close
@@ -38,13 +38,22 @@ Rectangle {
     }
     Store { id: disk; file: root.saveFile }
     Workshop { id: shop; store: disk }
-    readonly property bool idle: shop.idle      // for the tests
-    readonly property bool busy: shop.busy
+    readonly property bool ready: stage.status === Loader.Ready && trail.length > 0
+    readonly property bool idle: ready && shop.idle     // for the tests
+    readonly property bool busy: !ready || shop.busy
 
     // The way here, the first screen at the bottom. Every screen is built anew when it is entered.
     property var trail: []
     readonly property var now: trail.length ? trail[trail.length - 1] : null
-    Component.onCompleted: { fit(); disk.start(); show([{ screen: "home" }]) }
+    Component.onCompleted: fit()
+
+    // A tap on the icon is answered at once: the first frame is only the night and the name of the village, where the
+    // first screen has it. Only after that frame is anything read from disk, and the first screen is built in pieces
+    // between frames; it then appears around the name all at once. Later screens replace each other directly.
+    Name { objectName: "starting"; ui: style; room: root.room.width; visible: !root.ready && root.room.width > 0 }
+    function begin() { if (!trail.length) show([{ screen: "home" }]) }
+    Connections { target: root.Window.window; function onFrameSwapped() { root.begin() } }
+    Timer { running: true; interval: 100; onTriggered: root.begin() }      // should no frame be reported
 
     function screen(step) {
         const home = () => show([{ screen: "home" }])
@@ -62,16 +71,23 @@ Rectangle {
     }
     // The puzzle a difficulty opens with: the one left begun there, else its first one not solved yet.
     function ahead(tier) { return People.ahead(disk.record, disk.games, tier).level }
+    property bool started: false        // whether what is on disk has been read
     function show(way) {
+        if (!started) { started = true; disk.start() }
         shop.drop()
         stage.source = ""
         trail = way
         const s = screen(now)
+        said = s.said
         stage.setSource(s.file + ".qml", Object.assign({ ui: style, store: disk, shop: shop }, s.given))
-        for (const word in s.said) stage.item[word].connect(s.said[word])
     }
     function go(step) { show(trail.concat([step])) }
     function back() { if (trail.length > 1) show(trail.slice(0, -1)) }
 
-    Loader { id: stage; width: root.room.width; height: root.room.height; focus: true }
+    property var said: ({})             // what the screen that is being built says, and what it means
+    Loader {
+        id: stage; width: root.room.width; height: root.room.height; focus: true
+        asynchronous: true              // only the first screen, see begin(). Turned off while loading, it would start over
+        onLoaded: { asynchronous = false; for (const word in root.said) item[word].connect(root.said[word]) }
+    }
 }

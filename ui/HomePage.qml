@@ -24,13 +24,15 @@ Item {
     signal people
     signal help
     signal leave
-    Component.onCompleted: shop.want(offer.tier, offer.level, p => { game = store.game(p); puzzle = p })
+    Component.onCompleted: {
+        shop.want(offer.tier, offer.level, p => { game = store.game(p); puzzle = p })
+        // One tap on a house plays its next puzzle: those are made ahead, the houses next door last, so first.
+        for (const t of [5, 4, 3, 2, 1].sort((a, b) => Math.abs(b - offer.tier) - Math.abs(a - offer.tier))) if (t !== offer.tier) shop.prepare(t, People.ahead(store.record, store.games, t).level)
+    }
 
     // ---- places, from the bottom up: the name signs of the street, the road, the houses on it; above, the hill
     readonly property real column: wide ? (width - 3 * ui.margin) / 2 : width - 2 * ui.margin
-    // The name of the village: lying, larger and in the middle above both halves.
-    readonly property real letter: wide ? Math.min((width - 2 * ui.margin) / 12, 170 * u) : Math.min(column / 10.2, 150 * u)
-    readonly property real beam: ui.header + 8 * u + letter * 1.06         // the top of the beam the letters stand on
+    readonly property real beam: name.beam                                  // the top of the beam the name stands on
     readonly property bool tight: !wide && height < 1000 * u                // room for a sign instead of the house on the hill
     readonly property real plank: Math.min(84 * u, height * 0.09)           // the name sign of a house in the street, on a short post
     readonly property real post: 26 * u
@@ -110,28 +112,7 @@ Item {
     }
     Btn { id: leaver; objectName: "close"; u: page.u; text: "Close"; width: 170 * page.u; height: who.height; x: page.width - page.ui.margin - width; y: who.y; hang: y; onClicked: page.leave() }
     Btn { id: helper; objectName: "help"; u: page.u; icon: "help"; width: 92 * page.u; height: who.height; x: leaver.x - width - 24 * page.u; y: who.y; hang: y; onClicked: page.help() }
-    Item {
-        readonly property real span: page.letter * 1.12 * 9 - page.letter * 0.12
-        x: (page.width - span) / 2; y: page.beam - height; width: span; height: page.letter
-        Rectangle { x: -page.letter * 0.1; y: parent.height - 2 * page.u; width: parent.width + page.letter * 0.2; height: page.letter * 0.2; radius: height * 0.3; color: "white"
-            Rectangle { anchors { fill: parent; margins: Math.max(2, Math.round(3 * page.u)) } radius: parent.radius; color: "black"
-                Rectangle { anchors { fill: parent; margins: Math.max(2, Math.round(4 * page.u)) } anchors.bottomMargin: Math.max(4, 8 * page.u); radius: parent.radius * 0.6; color: Look.SAND } } }
-        Repeater {
-            model: ["N", "U", "D", "G", "E", "W", "I", "C", "K"]
-            Item {
-                id: letter
-                required property int index
-                required property string modelData
-                readonly property real size: page.letter
-                x: index * page.letter * 1.12; width: size; height: size
-                rotation: [-4, 3, -2, 4, -3, 2, -4, 3, -2][index]; transformOrigin: Item.Bottom
-                Rectangle { anchors { fill: parent; margins: -Math.max(2, 3 * page.u) } radius: parent.width * 0.18; color: "white" }
-                Rectangle { anchors.fill: parent; radius: parent.width * 0.16; color: "black" }
-                Rectangle { x: letter.size * 0.05; y: x; width: letter.size * 0.9; height: letter.size * 0.85; radius: letter.size * 0.12; color: [Look.MINT, Look.YELLOW, Look.SKY, Look.MINT, Look.ROSE, Look.RED, Look.YELLOW, Look.SKY, Look.ORANGE][letter.index]
-                    Label { u: page.u; size: letter.size * 0.62 / page.u; display: true; text: letter.modelData; color: letter.index === 5 ? "white" : "black"; anchors.fill: parent; horizontalAlignment: Text.AlignHCenter } }
-            }
-        }
-    }
+    Name { id: name; ui: page.ui; room: page.width }
 
     // ---- the street: a road on the meadow, five houses on it, their names on signs in front
     // Behind the houses: the meadow, and the road along it from edge to edge.

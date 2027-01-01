@@ -47,8 +47,12 @@ Page {
     }
     function settle() {
         if (!Game.solved(puzzle, game)) return store.saveGame(puzzle, game)
-        store.finished(puzzle, moves, Game.stars(moves, puzzle.par, game.hints), game.hints)
+        const earned = Game.stars(moves, puzzle.par, game.hints)
+        store.finished(puzzle, moves, earned, game.hints)
         won = true
+        const to = tier + (earned === 1 ? -1 : 1)         // where the sign beside Next leads, see `keys`
+        if (to >= 1 && to <= Engine.TIERS.length) shop.prepare(to, People.ahead(store.record, store.games, to).level)
+        next()
     }
     function tap(index) {
         if (hint && hint.index === index) return slide(index, hint.to)

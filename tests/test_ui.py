@@ -1,7 +1,7 @@
 """Plays the packaged app without a screen: mouse and touch, restarts, broken files, all screens in many sizes.
 Run through ./build.sh test.   python tests/test_ui.py list   names the tests, so that they can run side by side;
 python tests/test_ui.py UiTest.test_name   runs one."""
-import json, pathlib, random, shutil, subprocess, sys, tempfile, time, unittest
+import json, pathlib, random, re, shutil, subprocess, sys, tempfile, time, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from app import App, ROOT, warnings
 from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QPointF, QRectF, QSettings, QUrl
@@ -10,6 +10,8 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtTest import QTest
 
 LOCKED = json.loads((ROOT / "tests/puzzles.json").read_text())
+BOOK = dict(re.findall(r'"(\d-\d+)": "([^"]+)"', (ROOT / "ui/Book.js").read_text()))
+def Engine(tier, level): return BOOK[f"{tier}-{level}"]
 SIZES = [(1620, 2160), (2160, 1620), (1200, 1600), (1000, 1000), (810, 1080), (1080, 810), (700, 1400), (540, 720), (720, 540), (400, 533)]
 
 
@@ -395,10 +397,10 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         a = self.start(); self.add("Bob"); self.play(1, 1); self.assertEqual(self.moves(), 0)
 
     def test_a_damaged_puzzle_is_made_again(self):
-        a = self.start(); self.play(1, 1); whole = self.said(); a.close(); self.app = None
+        a = self.start(); self.play(1, 100); whole = self.said(); a.close(); self.app = None
         f = self.folder / "puzzles.ini"; text = f.read_text(); home = whole.split()[1]
         f.write_text(text.replace(f" {home} ", " 0 ", 1)); self.assertNotEqual(f.read_text(), text)
-        a = self.start(); self.play(1, 1); self.assertEqual(self.said(), whole)
+        a = self.start(); self.play(1, 100); self.assertEqual(self.said(), whole)
 
     def test_playing_again_is_offered_again(self):
         a = self.start(); self.play(1, 1); self.solve(); a.press("again"); self.hint(); a.press("back")
@@ -423,7 +425,7 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
                 self.assertTrue(a.has("home"), f"{size}: the name at {corner} opens something else")
 
     def test_broken_files(self):
-        a = self.start(); self.play(1, 1); self.hint(); self.play(1, 2); self.solve(); self.add("Ada"); self.go({"screen": "people"}); a.press("person-p1")
+        a = self.start(); self.play(1, 61); self.hint(); self.play(1, 62); self.solve(); self.add("Ada"); self.go({"screen": "people"}); a.press("person-p1")      # not in the book: puzzles.ini
         a.close(); self.app = None
         files = sorted(self.folder.rglob("*.ini")); self.assertEqual(len(files), 6, files)
         whole = {f: f.read_bytes() for f in files}
@@ -474,6 +476,29 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
         while not a.root.property("idle") and time.time() < end:
             QTest.qWait(1); now = time.process_time(); longest = max(longest, now - last); last = now
         self.assertTrue(a.root.property("idle")); self.assertLess(longest, 0.15)
+
+    def test_a_tap_on_the_icon_is_answered_at_once(self):
+        """The first frame is the name of the village alone, before anything is read or built; then the first screen."""
+        a = App(self.folder, wait=False); self.app = a
+        self.assertTrue(a.has("starting")); self.assertFalse(a.has("home"))
+        a.settle(); self.assertTrue(a.has("home")); self.assertFalse(a.has("starting"))
+        self.assertEqual(a.find("name").property("text"), "Player 1")
+
+    def test_the_first_puzzles_come_with_it(self):
+        """The first puzzles of every difficulty open at once, without any work, and are not saved; the next one is made."""
+        a = self.start()
+        for tier in range(1, 6):
+            QMetaObject.invokeMethod(a.root, "show", Q_ARG("QVariant", [{"screen": "home"}, {"screen": "play", "tier": tier, "level": 60}]))
+            self.assertFalse(a.root.property("busy")); self.assertEqual(self.said(), Engine(tier, 60))
+        a.settle(); self.assertEqual(sorted(set(re.findall(r'\\"(\d-\d+)\\"', (self.folder / "puzzles.ini").read_text()))), [f"{t}-61" for t in range(1, 6)])
+
+    def test_the_houses_are_ready(self):
+        """One tap on any house opens its next puzzle at once: they are made ahead, also where the book ends."""
+        (self.folder / "players/p1").mkdir(parents=True)
+        best = ",".join(f'\\"2-{n}\\":[20,2,0]' for n in range(1, 61))
+        (self.folder / "players/p1/record.ini").write_text('[General]\nrecord="{\\"v\\":1,\\"best\\":{' + best + '},\\"last\\":{\\"tier\\":1,\\"level\\":1}}"\n')
+        a = self.start(); a.press("tier-2")
+        self.assertEqual(a.text("title"), "Medium 61"); self.assertTrue(a.has("board"))
 
     def test_nothing_runs_when_idle(self):
         a = self.start(); frames = []
@@ -527,14 +552,16 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
 
 
     def test_run_tool(self):
-        """./build.sh run opens the game: it lives until it has saved the first puzzles."""
+        """./build.sh run opens the game: it lives until it has saved a puzzle it made, one that does not come with it."""
+        play = self.folder / "play"; play.mkdir()
+        (play / "players/p1").mkdir(parents=True); (play / "players/p1/record.ini").write_text('[General]\nrecord="{\\"v\\":1,\\"best\\":{},\\"last\\":{\\"tier\\":1,\\"level\\":100}}"\n')      # Easy 100 is offered
         with open(self.folder / "log", "w+") as log:
-            tool = subprocess.Popen([sys.executable, str(ROOT / "tools/run.py"), "--save", str(self.folder / "play")], stdout=log, stderr=log)
+            tool = subprocess.Popen([sys.executable, str(ROOT / "tools/run.py"), "--save", str(play)], stdout=log, stderr=log)
             try:
                 end = time.monotonic() + 60
-                while tool.poll() is None and not (self.folder / "play/puzzles.ini").exists() and time.monotonic() < end: time.sleep(0.1)
+                while tool.poll() is None and not (play / "puzzles.ini").exists() and time.monotonic() < end: time.sleep(0.1)
                 log.seek(0); said = log.read()
-                self.assertIsNone(tool.poll(), said); self.assertTrue((self.folder / "play/puzzles.ini").exists(), said)
+                self.assertIsNone(tool.poll(), said); self.assertTrue((play / "puzzles.ini").exists(), said)
             finally: tool.kill(); tool.wait()
 
 
