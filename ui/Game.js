@@ -111,7 +111,48 @@ function further(puzzle, state) {
     return x * y === 0 && x2 * y2 === 0 && x2 * x + y2 * y > x * x + y * y          // on in the same line
 }
 
-// ---- Stars. Three: the fewest moves there are, without a hint. Two: at most half as many again. One: home is home.
+// ---- What the stars count. Two slides of a block are one move where a single slide would have done, with everything in
+// between just as it was: who slides a block too far and later puts it right, or not far enough and later sends it on, has
+// not played worse. There and back again is not that, and counts; Undo takes it back for nothing. What is left is still a
+// way home, so it is never shorter than the shortest.
+function counted(puzzle, state) {
+    var steps = state.undo.slice(), start = fresh(puzzle).at, before
+    do {
+        before = steps.length
+        var at = start.slice()
+        for (var i = 0; i < steps.length; i++) {
+            while (steps.length > puzzle.par && joined(puzzle, at, steps, i)) { }
+            at[steps[i][0]] = steps[i][2]
+        }
+    } while (steps.length < before)         // one that is joined can make room for another
+    return steps.length
+}
+// Makes one of step i and the next one of the same block, if that can be: at the time of the first, or else of the second.
+// `at` is where the blocks stand before step i. A step that was joined also has the places it came by, so that none is
+// joined that came back to where it began.
+function joined(puzzle, at, steps, i) {
+    var index = steps[i][0], from = steps[i][1], next = i + 1
+    while (next < steps.length && steps[next][0] !== index) next++
+    if (next === steps.length) return false
+    var to = steps[next][2], by = (steps[i][3] || []).concat(steps[i][2], steps[next][3] || [])
+    if (to === from || by.indexOf(from) >= 0) return false
+    var one = [[index, from, to, by]], between = steps.slice(i + 1, next)
+    var way = [one.concat(between), between.concat(one)].find(function (w) { return possible(puzzle, at, w) })
+    if (!way) return false
+    steps.splice.apply(steps, [i, next - i + 1].concat(way))
+    return true
+}
+function possible(puzzle, at, steps) {
+    var state = { at: at.slice() }
+    return steps.every(function (s) {
+        if (reach(puzzle, state, s[0]).indexOf(s[2]) < 0) return false
+        state.at[s[0]] = s[2]
+        return true
+    })
+}
+
+// ---- Stars, for moves as counted above. Three: the fewest moves there are, without a hint. Two: at most half as many
+// again. One: home is home.
 function stars(moves, par, hints) { return moves <= par && !hints ? 3 : moves <= Math.floor(par * 1.5) ? 2 : 1 }
 function twoStars(par) { return Math.floor(par * 1.5) }
 

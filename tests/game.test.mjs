@@ -79,6 +79,48 @@ test('stars', () => {
   assert.equal(Game.stars(10, 10, 0), 3); assert.equal(Game.stars(10, 10, 1), 2); assert.equal(Game.stars(15, 10, 0), 2)
   assert.equal(Game.stars(16, 10, 0), 1); assert.equal(Game.stars(4, 3, 0), 2)
 })
+test('a slide too far that is put right later is one move for the stars', () => {
+  const p = Engine.parse(1, 1, '4x3 2 3 B0S2S3S8S9')          // the two small ones above go down, and Wick goes right
+  const count = steps => {
+    const s = steps.reduce((s, [i, to]) => { assert.ok(Game.reach(p, s, i).includes(to)); return Game.slide(s, i, to) }, Game.fresh(p))
+    assert.ok(Game.solved(p, s)); assert.equal(Game.moves(s), steps.length, 'undo still takes every move')
+    return Game.counted(p, s)
+  }
+  assert.equal(count([[1, 10], [2, 11], [0, 2]]), 3)
+  assert.equal(count([[1, 11], [2, 7], [1, 10], [2, 11], [0, 2]]), 3, 'too far, and back a little')
+  assert.equal(count([[1, 6], [2, 7], [1, 10], [2, 11], [0, 2]]), 3, 'not far enough, and on')
+  assert.equal(count([[1, 6], [4, 10], [1, 2], [4, 9], [1, 10], [2, 11], [0, 2]]), 6, 'there and back counts, also for a block that goes on later')
+})
+test('whatever is slid too far on a shortest way, it stays a shortest way, and no way counts as shorter', () => {
+  let forgiven = 0, roll = 7
+  const dice = n => (roll = roll * 48271 % 2147483647) % n
+  const home = (p, s) => { const v = new Engine.Solver(p, Game.pieces(p, s)); while (!v.work(500)) { } return v.path }
+  for (let tier = 1; tier <= 5; tier++) for (let level = 1; level <= 6; level++) {
+    const p = Engine.make(tier, level), path = home(p, Game.fresh(p))
+    let s = Game.fresh(p)
+    path.forEach((m, n) => {          // another place first, then the next block, then where it belongs
+      const next = path[n + 1]
+      const far = next && next.index !== m.index ? Game.reach(p, s, m.index).filter(to => to !== m.to) : []
+      for (const to of far) {
+        let t = Game.slide(s, m.index, to)
+        if (!Game.reach(p, t, next.index).includes(next.to)) continue
+        t = Game.slide(t, next.index, next.to)
+        if (Game.solved(p, t) || !Game.reach(p, t, m.index).includes(m.to)) continue
+        t = Game.slide(t, m.index, m.to)
+        for (const r of path.slice(n + 2)) t = Game.slide(t, r.index, r.to)
+        assert.ok(Game.solved(p, t)); assert.ok(Game.moves(t) > p.par || path[n + 2]?.index === m.index)
+        assert.equal(Game.counted(p, t), p.par); forgiven++
+      }
+      s = Game.slide(s, m.index, m.to)
+    })
+    let t = Game.fresh(p)
+    for (let n = 0; n < 80 && !Game.solved(p, t); n++) { const i = dice(p.pieces.length), to = Game.tapped(p, t, i); if (to >= 0) t = Game.slide(t, i, to) }
+    if (!Game.solved(p, t)) for (const m of home(p, t)) t = Game.slide(t, m.index, m.to)
+    const c = Game.counted(p, t); if (tier === 1 && Game.moves(t) > 5 * p.par) assert.ok(c > p.par, 'wandering about is not perfect')
+    assert.ok(c >= p.par && c <= Game.moves(t), `${c} of ${Game.moves(t)}, ${p.par} at least`)
+  }
+  assert.ok(forgiven > 30, `${forgiven} forgiven`)
+})
 test('a game is kept as text, and a broken one starts anew', () => {
   const p = Engine.make(2, 5)
   let s = Game.fresh(p), roll = 7

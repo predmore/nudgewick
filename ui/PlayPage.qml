@@ -19,7 +19,8 @@ Page {
     property int cross: -1              // the block that could not move, until the next touch
     property bool won: false
     readonly property int moves: game ? Game.moves(game) : 0
-    readonly property int stars: won ? Game.stars(moves, puzzle.par, game.hints) : 0
+    readonly property int counted: won ? Game.counted(puzzle, game) : 0        // the moves that count for the stars
+    readonly property int stars: won ? Game.stars(counted, puzzle.par, game.hints) : 0
     property bool tried: false          // a block was sent on, so nobody needs to be told
     readonly property bool further: game !== null && Game.further(puzzle, game)       // one more tap sends the block in hand farther
     readonly property bool learning: !won && People.sum(store.record, 0).solved === 0       // the first puzzle of all
@@ -47,10 +48,9 @@ Page {
     }
     function settle() {
         if (!Game.solved(puzzle, game)) return store.saveGame(puzzle, game)
-        const earned = Game.stars(moves, puzzle.par, game.hints)
-        store.finished(puzzle, moves, earned, game.hints)
         won = true
-        const to = tier + (earned === 1 ? -1 : 1)         // where the sign beside Next leads, see `keys`
+        store.finished(puzzle, counted, stars, game.hints)
+        const to = tier + (stars === 1 ? -1 : 1)         // where the sign beside Next leads, see `keys`
         if (to >= 1 && to <= Engine.TIERS.length) shop.prepare(to, People.ahead(store.record, store.games, to).level)
         next()
     }
