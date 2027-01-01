@@ -36,7 +36,7 @@ these puzzles take eighty moves.
 - **Tap a block** and it slides into the opening beside it. Tap it again and it goes on to the next place it can reach, and at last back.
 - Or **swipe** it, and it slides that way as far as it goes. Or tap an opening with a dot.
 - **Bring Wick to the pink bed.** Its frame shows even when somebody lies on it. Black stones never move.
-- **Fewer moves, more stars.** Three stars are for the shortest way to bed, without a hint.
+- **Fewer moves, more stars.** Three stars are for the shortest way to bed, without a hint. Sliding a block too far and putting it right later costs nothing.
 
 ## Install
 
@@ -101,6 +101,8 @@ puzzles of each are the gentlest, and after 20 to 30 it stays at its full height
 | Master | 55 to 84 | up to 5 x 5 and 4 x 6 |
 
 The game does not show these numbers. It gives three stars for the smallest number, two for up to half as many again, and one for getting home at all.
+For the stars, two slides of a block count as one move where a single slide would have done, with everything in between just as it was. So a block that
+went too far, or not far enough, can be put right later for nothing. There and back again still counts, unless Undo takes it back.
 
 So a puzzle can always be solved, and its smallest number of moves comes with it. Hints use the same walk from where you are. Levels
 near each other are never the same puzzle, not even mirrored; of the first 150 of each difficulty, 148 or more are unlike any other of them.

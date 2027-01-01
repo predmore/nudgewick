@@ -12,6 +12,7 @@ from PySide6.QtTest import QTest
 LOCKED = json.loads((ROOT / "tests/puzzles.json").read_text())
 BOOK = dict(re.findall(r'"(\d-\d+)": "([^"]+)"', (ROOT / "ui/Book.js").read_text()))
 def Engine(tier, level): return BOOK[f"{tier}-{level}"]
+SLOPPY = [(3, 6), (4, 5), (5, 12), (4, 9), (3, 10)]        # Easy 2 in the fewest moves but for one slide too far
 SIZES = [(1620, 2160), (2160, 1620), (1200, 1600), (1000, 1000), (810, 1080), (1080, 810), (700, 1400), (540, 720), (720, 540), (400, 533)]
 
 
@@ -103,14 +104,22 @@ class UiTest(unittest.TestCase):
         self.play(5, 1); self.solve(); self.assertFalse(a.has("harder")); self.assertFalse(a.has("easier")); self.assertTrue(a.has("next"))
 
     def win(self, tier, level, stars):
-        """Solves a puzzle along the shortest way, for 3 stars; with a hint for 2; with many moves first for 1."""
+        """Solves a puzzle along the shortest way, for 3 stars; with a hint for 2; for 1 the puzzle claims to need a single move."""
         a = self.app; self.play(tier, level); page = a.find("play")
-        if stars == 1:      # moves that went nowhere, as many as it takes to lose two stars
-            g = a.game(); page.setProperty("game", {"at": g["at"], "undo": [[0, int(g["at"][0]), int(g["at"][0])]] * (2 * int(a.puzzle()["par"])), "hints": 0})
+        if stars == 1: page.setProperty("puzzle", {**a.puzzle(), "par": 1})
         if stars == 2: self.hint()
         if not page.property("won"):
             QMetaObject.invokeMethod(page, "walk", Q_ARG("QVariant", 0)); a.settle()
         self.assertEqual(a.find("stars").property("n"), stars)
+
+    def test_a_slide_too_far_is_forgiven(self):
+        """A block slid too far, another one, and the first put right: more moves to undo, and still a perfect win."""
+        a = self.start(); self.play(1, 2); page = a.find("play")
+        slide = lambda i, to: (QMetaObject.invokeMethod(page, "slide", Q_ARG("QVariant", i), Q_ARG("QVariant", to)), a.settle())
+        for i, to in SLOPPY: slide(i, to)
+        self.assertTrue(page.property("won")); par = int(a.puzzle()["par"]); self.assertGreater(self.moves(), par)
+        self.assertEqual(a.find("stars").property("n"), 3); self.assertEqual(a.text("headline"), "Perfect!")
+        a.press("levels"); self.assertEqual([int(x) for x in a.js(a.find("level-2"), "best")], [par, 3, 0])
 
     def test_signs_after_a_win(self):
         """Three or two stars lead up to a harder difficulty, one star down to an easier one; where there is none, only onward."""
