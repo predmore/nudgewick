@@ -526,6 +526,18 @@ a = App({str(self.folder)!r}); a.press("continue"); a.press("hint"); a.press("hi
                 x = r.intersected(f); self.assertFalse(x.width() > 1 and x.height() > 1, f"{where}: the board lies under {name}")
 
 
+    def test_run_tool(self):
+        """./build.sh run opens the game: it lives until it has saved the first puzzles."""
+        with open(self.folder / "log", "w+") as log:
+            tool = subprocess.Popen([sys.executable, str(ROOT / "tools/run.py"), "--save", str(self.folder / "play")], stdout=log, stderr=log)
+            try:
+                end = time.monotonic() + 60
+                while tool.poll() is None and not (self.folder / "play/puzzles.ini").exists() and time.monotonic() < end: time.sleep(0.1)
+                log.seek(0); said = log.read()
+                self.assertIsNone(tool.poll(), said); self.assertTrue((self.folder / "play/puzzles.ini").exists(), said)
+            finally: tool.kill(); tool.wait()
+
+
 # One test for each window size and each difficulty, so that they run side by side.
 for _n, (_w, _h) in enumerate(SIZES): setattr(UiTest, f"test_geometry_{_w}x{_h}", lambda self, n=_n: self.geometry(n))
 for _t in range(1, 6): setattr(UiTest, f"test_same_puzzles_{_t}", lambda self, t=_t: self.same_puzzles(t))

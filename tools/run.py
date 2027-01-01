@@ -14,7 +14,7 @@ options = options.parse_args()
 width, height = map(int, options.size.split("x"))
 
 app = QGuiApplication(sys.argv[:1])
-assert QResource.registerResource(str(ROOT / os.environ.get("OUT", "dist") + "/nudgewick/resources.rcc"), "/local")
+assert QResource.registerResource(str(ROOT / os.environ.get("OUT", "dist") / "nudgewick/resources.rcc"), "/local")
 view = QQuickView()
 view.setTitle("Nudgewick")
 view.setResizeMode(QQuickView.SizeRootObjectToView)
