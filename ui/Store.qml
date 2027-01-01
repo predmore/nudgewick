@@ -1,12 +1,14 @@
 import QtQuick
 import QtCore
+import "Book.js" as Book
 import "Engine.js" as Engine
 import "Game.js" as Game
 import "People.js" as People
 
 // Everything on disk, in <folder> beside the main file:
 //   nudgewick.ini               the people, and who is playing, with a sum; nudgewick-copy.ini is the same, should the first be damaged
-//   puzzles.ini                 puzzles made before, so they open at once; it can be deleted at any time
+//   puzzles.ini                 puzzles made before, so they open at once; it can be deleted at any time. The first ones of
+//                               each difficulty come with the app, in Book.js
 //   players/<id>/record.ini     what one person has solved, and what they opened last
 //   players/<id>/games.ini      their puzzles that are begun and not solved
 // Every change is written at once, so closing the app, or a flat battery, loses nothing.
@@ -82,6 +84,7 @@ QtObject {
     // ---- puzzles made before, for everybody. `edition` names the way they are made, see Engine.js.
     property var shelf: null
     function made(tier, level) {
+        if (level <= Book.LEVELS && Book.EDITION === Engine.EDITION) { const p = Engine.parse(tier, level, Book.PUZZLES[People.key(tier, level)]); if (p) return p }
         if (!shelf) shelf = read("puzzles", "edition") === String(Engine.EDITION) ? parsed(read("puzzles", "puzzles")) : {}
         const text = shelf[People.key(tier, level)]
         const whole = text ? Engine.unsealed(tier, level, text) : null

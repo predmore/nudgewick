@@ -70,24 +70,30 @@ function dice(tierId, level) {
 // ---- The board, as bits: cell c is bit c, so a board has 30 cells at most.
 //   cover[kind * 32 + cell]         the cells a block covers, 0 where it does not fit
 //   step[(kind * 32 + cell) * 4 + d] where a block stands one cell further: right, left, down, up; -1 off the board
+//   ways[kind * 4 + d]              the cells from which a block can go one cell further that way, as bits
+//   fit[kind]                       the cells where a block fits on the board, as bits
+//   shape[kind * 4 + i]             the other cells a block covers, as counted from its own cell; 0 where it has fewer
 var boards = {}
 function board(columns, rows) {
     var name = columns + "x" + rows
     if (boards[name]) return boards[name]
     var cover = new Int32Array(KINDS * 32), step = new Int32Array(KINDS * 32 * 4).fill(-1)
-    for (var k = 0; k < KINDS; k++) for (var c = 0; c < columns * rows; c++) {
+    var ways = new Int32Array(KINDS * 4), fit = new Int32Array(KINDS), shape = new Int32Array(KINDS * 4)
+    for (var k = 0; k < KINDS; k++) for (var n = 0, j = 0; j < HEIGHT[k]; j++) for (var i = 0; i < WIDTH[k]; i++) if (i || j) shape[k * 4 + n++] = j * columns + i
+    for (k = 0; k < KINDS; k++) for (var c = 0; c < columns * rows; c++) {
         var x = c % columns, y = (c - x) / columns
         if (x + WIDTH[k] > columns || y + HEIGHT[k] > rows) continue
         var bits = 0
         for (var j = 0; j < HEIGHT[k]; j++) for (var i = 0; i < WIDTH[k]; i++) bits |= 1 << c + j * columns + i
-        cover[k * 32 + c] = bits
+        cover[k * 32 + c] = bits; fit[k] |= 1 << c
         var at = (k * 32 + c) * 4
         if (x + WIDTH[k] < columns) step[at] = c + 1
         if (x > 0) step[at + 1] = c - 1
         if (y + HEIGHT[k] < rows) step[at + 2] = c + columns
         if (y > 0) step[at + 3] = c - columns
+        for (var d = 0; d < 4; d++) if (step[at + d] >= 0) ways[k * 4 + d] |= 1 << c
     }
-    return boards[name] = { columns: columns, rows: rows, cells: columns * rows, cover: cover, step: step }
+    return boards[name] = { columns: columns, rows: rows, cells: columns * rows, cover: cover, step: step, ways: ways, fit: fit, shape: shape }
 }
 function occupied(b, pieces, stones) { return pieces.reduce(function (all, p) { return all | b.cover[p.kind * 32 + p.at] }, stones) }
 
@@ -118,66 +124,93 @@ function Walk(b, most, wide) {
     this.next = 0                       // the first position whose neighbors are not known yet
     this.size = 1024; while (this.size < most * 2) this.size *= 2
     this.table = new Int32Array(this.size)      // hash table: number of the position + 1
+    this.hashes = new Int32Array(most + 1)      // of each position: its hash, which tells most others apart at once,
+    this.slots = new Int32Array(most + 1)       // and its place in the table, to empty it for the next board
     this.from = new Int32Array(most + 1)        // the position it was first reached from
-    this.links = []                     // the neighbors of all positions, one after the other
+    this.links = new Int32Array(4096)   // the neighbors of all positions, one after the other; it grows
+    this.linked = 0                     // how many of them there are
     this.first = new Int32Array(most + 2)       // where those of a position begin
-    this.look = new Int32Array(KINDS)
+    this.found = new Int32Array(32)     // in advance(): the places one block can get to
 }
+// The hash of a position is the sum of one number for each kind of block, so that a move changes only one of them: it is
+// found in a few steps while the walk goes on. It only finds places in the table; the walk does not depend on it.
+var SPREAD = [0x9e3779b1, 0x85ebca6b, 0xc2b2ae35, 0x27d4eb2f, 0x165667b1, 0x61c88647]
+function spread(bits, kind) { var h = Math.imul(bits, SPREAD[kind]); return h ^ h >>> 15 }
+function slotOf(h, mask) { h = Math.imul(h ^ h >>> 16, 0x7feb352d); return (h ^ h >>> 15) & mask }
 Walk.prototype.start = function (pieces, stones) {
-    this.stones = stones
-    var look = this.look.fill(0)
-    pieces.forEach(function (p) { look[p.kind] |= 1 << p.at })
-    this.table.fill(0); this.count = 0; this.next = 0; this.links = []; this.first[0] = 0
-    this.number(-1)
+    var look = new Int32Array(KINDS)
+    for (var i = 0; i < pieces.length; i++) look[pieces[i].kind] |= 1 << pieces[i].at
+    this.reset(look, stones)
 }
-// The number of the position in `look`; a new one is added.
-Walk.prototype.number = function (from) {
-    var look = this.look, all = this.positions, table = this.table, h = 0
-    for (var k = 0; k < KINDS; k++) { h = Math.imul(h ^ look[k], 0x9e3779b1); h ^= h >>> 15 }
-    for (var slot = h & this.size - 1; table[slot] !== 0; slot = slot + 1 & this.size - 1) {
-        var o = (table[slot] - 1) * KINDS
-        if (all[o] === look[0] && all[o + 1] === look[1] && all[o + 2] === look[2] && all[o + 3] === look[3] && all[o + 4] === look[4] && all[o + 5] === look[5]) return table[slot] - 1
-    }
-    var n = this.count
-    if (n >= this.most) return -1
-    for (var i = 0; i < KINDS; i++) all[n * KINDS + i] = look[i]
-    this.from[n] = from; table[slot] = n + 1; this.count = n + 1
-    return n
+// From the position `look`, six numbers as below.
+Walk.prototype.reset = function (look, stones) {
+    var table = this.table, slots = this.slots, mask = this.size - 1, h = 0, k
+    for (var i = 0; i < this.count; i++) table[slots[i]] = 0
+    this.stones = stones; this.count = 1; this.next = 0; this.linked = 0; this.first[0] = 0
+    for (k = 0; k < KINDS; k++) { this.positions[k] = look[k]; h = h + spread(look[k], k) | 0 }
+    this.hashes[0] = h; this.slots[0] = slotOf(h, mask); this.from[0] = -1; table[this.slots[0]] = 1
 }
-// Finds the neighbors of the next position. False when there are too many positions.
-Walk.prototype.advance = function () {
-    var cover = this.board.cover, step = this.board.step, look = this.look, links = this.links
-    var o = this.next * KINDS, k, bits, cell, taken = this.stones
-    for (k = 0; k < KINDS; k++) {
-        look[k] = bits = this.positions[o + k]
-        while (bits !== 0) { cell = 31 - Math.clz32(bits); bits ^= 1 << cell; taken |= cover[k * 32 + cell] }
-    }
-    for (k = 0; k < KINDS; k++) {
-        var alike = look[k]
-        bits = alike
-        while (bits !== 0) {
-            cell = 31 - Math.clz32(bits); bits ^= 1 << cell
-            var others = taken & ~cover[k * 32 + cell], rest = alike ^ 1 << cell
-            // Slide this block to all places it can reach: `open` holds those not looked at yet.
-            var seen = 1 << cell, open = seen
-            while (open !== 0) {
-                var at = 31 - Math.clz32(open); open ^= 1 << at
-                for (var d = 0; d < 4; d++) {
-                    var to = step[(k * 32 + at) * 4 + d]
-                    if (to < 0 || (seen & 1 << to) !== 0 || (cover[k * 32 + to] & others) !== 0) continue
-                    seen |= 1 << to; open |= 1 << to
-                    look[k] = rest | 1 << to
-                    var n = this.number(this.next)
-                    if (n < 0) return false
-                    links.push(n)
+// Finds the neighbors of the next position, and of up to `steps` in all. False when there are too many positions. This is
+// where the time goes, so it is written for an engine without a compiler: few calls, few names looked up, few reads from arrays.
+Walk.prototype.advance = function (steps) {
+    var clz = Math.clz32, imul = Math.imul, b = this.board, ways = b.ways, fit = b.fit, shape = b.shape, columns = b.columns
+    var all = this.positions, table = this.table, hashes = this.hashes, slots = this.slots, reached = this.from, found = this.found
+    var links = this.links, linked = this.linked, mask = this.size - 1, count = this.count, most = this.most, from = this.next
+    var first = this.first, wide = this.wide, stones = this.stones
+    for (steps = steps || 1; steps > 0 && from < count; steps--) {
+        var o = from * KINDS, k, bits, cell, h = hashes[from]
+        var p0 = all[o], p1 = all[o + 1], p2 = all[o + 2], p3 = all[o + 3], p4 = all[o + 4], p5 = all[o + 5]
+        // All cells that are taken: each kind's bits, moved by the cells that its blocks cover beside their own.
+        var taken = stones | p0 | p1 | p1 << columns | p2 | p2 << 1 | p3 | p3 << 1 | p3 << columns | p3 << columns + 1
+                    | p4 | p4 << columns | p4 << 2 * columns | p5 | p5 << 1 | p5 << 2
+        for (k = 0; k < KINDS; k++) {
+            var alike = all[o + k]
+            if (alike === 0) continue
+            var mul = SPREAD[k], t = imul(alike, mul), without = h - (t ^ t >>> 15) | 0      // the hash without this kind
+            var right = ways[k * 4], left = ways[k * 4 + 1], down = ways[k * 4 + 2], up = ways[k * 4 + 3], fits = fit[k]
+            var s1 = shape[k * 4], s2 = shape[k * 4 + 1], s3 = shape[k * 4 + 2]
+            bits = alike
+            while (bits !== 0) {
+                cell = 31 - clz(bits); bits ^= 1 << cell
+                var own = 1 << cell, others = taken & ~(own | own << s1 | own << s2 | own << s3), rest = alike ^ own
+                // Slide this block to all places it can reach: `free` holds those it fits in and has not been to, `open`
+                // those not looked at yet, and `found` gets them in the order they are found.
+                var free = fits & ~(others | others >>> s1 | others >>> s2 | others >>> s3) & ~own, open = own, n = 0, at, to
+                while (open !== 0) {
+                    at = 31 - clz(open); open ^= 1 << at
+                    if ((right >> at & 1) !== 0 && (free >> (to = at + 1) & 1) !== 0) { free ^= 1 << to; open |= 1 << to; found[n++] = to }
+                    if ((left >> at & 1) !== 0 && (free >> (to = at - 1) & 1) !== 0) { free ^= 1 << to; open |= 1 << to; found[n++] = to }
+                    if ((down >> at & 1) !== 0 && (free >> (to = at + columns) & 1) !== 0) { free ^= 1 << to; open |= 1 << to; found[n++] = to }
+                    if ((up >> at & 1) !== 0 && (free >> (to = at - columns) & 1) !== 0) { free ^= 1 << to; open |= 1 << to; found[n++] = to }
+                }
+                for (var f = 0; f < n; f++) {
+                    var now = rest | 1 << found[f], e, q, number = -1
+                    t = imul(now, mul)
+                    var hash = without + (t ^ t >>> 15) | 0
+                    t = imul(hash ^ hash >>> 16, 0x7feb352d)
+                    var slot = (t ^ t >>> 15) & mask
+                    for (; (e = table[slot]) !== 0; slot = slot + 1 & mask) {
+                        if (hashes[e - 1] !== hash) continue
+                        q = (e - 1) * KINDS
+                        if (all[q + k] === now && (k === 0 || all[q] === p0) && (k === 1 || all[q + 1] === p1) && (k === 2 || all[q + 2] === p2)
+                            && (k === 3 || all[q + 3] === p3) && (k === 4 || all[q + 4] === p4) && (k === 5 || all[q + 5] === p5)) { number = e - 1; break }
+                    }
+                    if (number < 0) {       // a new one
+                        if (count >= most) { this.count = count; this.linked = linked; this.next = from; return false }
+                        number = count++; q = number * KINDS
+                        all[q] = p0; all[q + 1] = p1; all[q + 2] = p2; all[q + 3] = p3; all[q + 4] = p4; all[q + 5] = p5; all[q + k] = now
+                        hashes[number] = hash; slots[number] = slot; reached[number] = from; table[slot] = number + 1
+                    }
+                    if (linked === links.length) { var more = new Int32Array(2 * linked); more.set(links); this.links = links = more }
+                    links[linked++] = number
                 }
             }
         }
-        look[k] = alike
+        first[++from] = linked
+        if (count - from > wide) break
     }
-    this.next++
-    this.first[this.next] = links.length
-    return this.count - this.next <= this.wide
+    this.count = count; this.linked = linked; this.next = from
+    return count - from <= wide
 }
 Walk.prototype.big = function (n) { return 31 - Math.clz32(this.positions[n * KINDS + BIG]) }
 Walk.prototype.pieces = function (n) {
@@ -192,19 +225,20 @@ Walk.prototype.pieces = function (n) {
 //   strides  how often the big square itself moves, on the shortest way where it moves most
 //   forks    how often there is more than one good next move, on the shortest way where that is so most
 Walk.prototype.distances = function (home) {
-    var moves = new Int32Array(this.count).fill(-1), order = new Int32Array(this.count), n = 0
-    var strides = new Int32Array(this.count), forks = new Int32Array(this.count), ways = new Int32Array(this.count)
-    for (var i = 0; i < this.count; i++) if (this.big(i) === home) { moves[i] = 0; order[n++] = i }
+    var count = this.count, all = this.positions, links = this.links, first = this.first
+    var moves = new Int32Array(count).fill(-1), order = new Int32Array(count), n = 0
+    var strides = new Int32Array(count), forks = new Int32Array(count), ways = new Int32Array(count), at = 1 << home
+    for (var i = 0; i < count; i++) if (all[i * KINDS + BIG] === at) { moves[i] = 0; order[n++] = i }
     for (var q = 0; q < n; q++) {
-        var from = order[q], next = moves[from] + 1, big = this.positions[from * KINDS + BIG]
-        if (ways[from] > 1) forks[from]++       // all the ways to here are known by now
-        for (var l = this.first[from], end = this.first[from + 1]; l < end; l++) {
-            var to = this.links[l]
+        var from = order[q], next = moves[from] + 1, big = all[from * KINDS + BIG], fork = forks[from], stride = strides[from]
+        if (ways[from] > 1) forks[from] = ++fork        // all the ways to here are known by now
+        for (var l = first[from], end = first[from + 1]; l < end; l++) {
+            var to = links[l]
             if (moves[to] < 0) { moves[to] = next; order[n++] = to }
-            if (moves[to] !== next) continue
-            var stride = strides[from] + (this.positions[to * KINDS + BIG] !== big ? 1 : 0)
-            if (stride > strides[to]) strides[to] = stride
-            if (forks[from] > forks[to]) forks[to] = forks[from]
+            else if (moves[to] !== next) continue
+            var s = all[to * KINDS + BIG] !== big ? stride + 1 : stride
+            if (s > strides[to]) strides[to] = s
+            if (fork > forks[to]) forks[to] = fork
             ways[to]++
         }
     }
@@ -223,6 +257,9 @@ function Maker(tierId, level) {
     this.walk = null                    // the board at hand
     this.homes = null                   // places for the big square that have not been looked at, once all positions are known
     this.room = new Walk(board(this.size[0], this.size[1]), this.tier.positions[1], this.tier.wide)
+    this.kinds = new Int32Array(KINDS)  // the board at hand as it was filled, see fill()
+    this.stones = 0
+    this.weight = 0
     this.puzzle = null
     this.found = null                   // the best so far, and how good it is
     this.joy = 0
@@ -235,7 +272,7 @@ Maker.prototype.work = function (n) {
     while (n > 0 && !this.puzzle) {
         var w = this.walk
         if (!w) { this.begin(); n -= 20 }
-        else if (w.next < w.count) { this.looked++; n--; if (!w.advance()) this.walk = null }
+        else if (w.next < w.count) { var was = w.next, fine = w.advance(Math.min(n, 64)); this.looked += w.next - was + 1; n -= w.next - was + 1; if (!fine) this.walk = null }
         else if (!this.homes) this.homes = this.places()
         else if (this.homes.length) { this.choose(this.homes.splice(this.roll(this.homes.length), 1)[0]); n -= w.count >> 3 }
         else {
@@ -252,36 +289,49 @@ var APART = 12, PATIENCE = 150
 Maker.prototype.begin = function () {
     this.tries++; this.homes = null; this.walk = this.room; this.good = false
     var picky = this.tries <= PATIENCE ? 60 : 0
-    do var pieces = this.fill(); while (picky-- > 0 && this.likeness(pieces) % APART !== this.level % APART)
-    this.walk.start(pieces, this.stones)
+    do this.fill(); while (picky-- > 0 && this.likeness() % APART !== this.level % APART)
+    this.walk.reset(this.kinds, this.stones)
 }
-Maker.prototype.likeness = function (pieces) {
-    var b = this.walk.board, sum = pieces.reduce(function (n, p) { return n + [1, 3, 5, 0, 7, 9][p.kind] }, 0)
+var WEIGHT = [1, 3, 5, 0, 7, 9]         // of each kind of block, in likeness()
+Maker.prototype.likeness = function () {
+    var b = this.room.board, sum = this.weight
     for (var c = 0; c < b.cells; c++) if (this.stones & 1 << c) {
         var x = c % b.columns, y = (c - x) / b.columns
         sum += 2 * Math.min(x, b.columns - 1 - x) + 5 * Math.min(y, b.rows - 1 - y)
     }
     return sum
 }
-// A board full of blocks but for the openings.
+// A board full of blocks but for the openings: `kinds` has a bit for each cell where a block of that kind stands, as in a
+// position of the walk, `weight` the sum of their weights, and `stones` the stones.
 Maker.prototype.fill = function () {
-    var roll = this.roll, size = this.size, b = this.walk.board, free = (1 << b.cells) - 1, pieces = [], i, at
-    function fits(kind, at) { var c = b.cover[kind * 32 + at]; return c !== 0 && (c & ~free) === 0 }
-    function somewhere(kind) { do at = roll(b.cells); while (!fits(kind, at)); return at }
-    function put(kind, at) { pieces.push({ kind: kind, at: at }); free &= ~b.cover[kind * 32 + at] }
-    put(BIG, somewhere(BIG))
-    this.stones = 0
-    for (i = 0; i < size[3]; i++) { this.stones |= 1 << somewhere(SINGLE); free &= ~this.stones }
-    for (i = 0; i < size[2]; i++) free &= ~(1 << somewhere(SINGLE))
+    var roll = this.roll, size = this.size, cover = this.room.board.cover, cells = this.room.board.cells, kinds = this.kinds
+    var free = (1 << cells) - 1, weight = 0, stones = 0, i, at, c, n, one, two, kind
+    for (i = 0; i < KINDS; i++) kinds[i] = 0
+    // A block fits at a cell when it is on the board there, and all it covers is free.
+    do { at = roll(cells); c = cover[BIG * 32 + at] } while (c === 0 || (c & ~free) !== 0)
+    kinds[BIG] = 1 << at; free &= ~c
+    for (i = 0; i < size[3]; i++) { do at = roll(cells); while ((free & 1 << at) === 0); stones |= 1 << at; free &= ~stones }
+    for (i = 0; i < size[2]; i++) { do at = roll(cells); while ((free & 1 << at) === 0); free &= ~(1 << at) }
     var paired = 60 + roll(36), long = this.tier.long ? roll(this.tier.long + 1) : 0        // paired: of 100 cells, how many get a block of two
-    for (at = 0; at < b.cells; at++) {
-        if (!(free & 1 << at)) continue
-        var kinds = long > 0 ? [TALL3, WIDE3].filter(function (k) { return fits(k, at) }) : []
-        if (kinds.length && roll(4) === 0) long--
-        else { kinds = [TALL, WIDE].filter(function (k) { return fits(k, at) }); if (roll(100) >= paired) kinds = [] }
-        put(kinds.length ? kinds[roll(kinds.length)] : SINGLE, at)
+    for (at = 0; at < cells; at++) {
+        if ((free & 1 << at) === 0) continue
+        // The kinds that fit here, `one` and then `two`, `n` of them: first of three cells, while there may be more of those.
+        n = 0
+        if (long > 0) {
+            c = cover[TALL3 * 32 + at]; if (c !== 0 && (c & ~free) === 0) { one = TALL3; n = 1 }
+            c = cover[WIDE3 * 32 + at]; if (c !== 0 && (c & ~free) === 0) { if (n) two = WIDE3; else one = WIDE3; n++ }
+        }
+        if (n && roll(4) === 0) long--
+        else {
+            n = 0
+            c = cover[TALL * 32 + at]; if (c !== 0 && (c & ~free) === 0) { one = TALL; n = 1 }
+            c = cover[WIDE * 32 + at]; if (c !== 0 && (c & ~free) === 0) { if (n) two = WIDE; else one = WIDE; n++ }
+            if (roll(100) >= paired) n = 0
+        }
+        kind = n === 0 ? SINGLE : roll(n) === 0 ? one : two
+        kinds[kind] |= 1 << at; free &= ~cover[kind * 32 + at]; weight += WEIGHT[kind]
     }
-    return pieces
+    this.stones = stones; this.weight = weight
 }
 // Every place the big square can get to; none when the board is not worth a closer look.
 Maker.prototype.places = function () {
@@ -298,11 +348,13 @@ Maker.prototype.choose = function (home) {
     if (far < least) return
     // Not always the hardest position there is: boards that are much alike should not give the same puzzle.
     var asked = least + roll(Math.min(far, most) - least + 1), starts = [], best = 0
-    for (i = 0; i < w.count; i++) {
-        if (d.moves[i] !== asked || d.strides[i] < this.tier.strides || d.forks[i] === 0 && (this.level > 2 || this.tier.id > 1)) continue
-        var b = w.big(i), trip = Math.abs(b % columns - home % columns) + Math.abs(Math.floor(b / columns) - Math.floor(home / columns))
-        if (trip < this.tier.trip) continue
-        var joy = 5 * d.strides[i] + 4 * trip + d.forks[i]
+    var moves = d.moves, strides = d.strides, forks = d.forks, all = w.positions, count = w.count, fewest = this.tier.strides, trips = this.tier.trip
+    var single = this.level > 2 || this.tier.id > 1, hx = home % columns, hy = Math.floor(home / columns)        // single: one way on is not enough
+    for (i = 0; i < count; i++) {
+        if (moves[i] !== asked || strides[i] < fewest || forks[i] === 0 && single) continue
+        var b = 31 - Math.clz32(all[i * KINDS + BIG]), trip = Math.abs(b % columns - hx) + Math.abs(Math.floor(b / columns) - hy)
+        if (trip < trips) continue
+        var joy = 5 * strides[i] + 4 * trip + forks[i]
         starts.push([i, joy]); if (joy > best) best = joy
     }
     this.good = this.good || starts.length > 0
