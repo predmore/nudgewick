@@ -10,6 +10,8 @@ Nudgewick is a village where everybody is asleep, except Wick, the big red one. 
 neighbors lie in the way. Tap a block and it slides into the opening beside it. That is all there is to learn, and some of
 these puzzles take eighty moves.
 
+There is also [Nudgewick for KOReader](https://github.com/predmore/nudgewick.koplugin), for Kindle, Kobo and other e-readers, black and white or color, with the same puzzles.
+
 - **Puzzles without end.** Five difficulties, 999,999 puzzles in each. The first 60 of each come with the game; the tablet makes all the others, mostly before you get to them.
 - **The same for everyone.** Hard 12 is the same puzzle on every tablet, for ever. Dare a friend.
 - **Too easy?** Every difficulty is a house on the street: tap the next one. Nothing is locked.
